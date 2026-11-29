@@ -22,9 +22,10 @@ use UAMSWeb\Aether\WordPressImporter\MigrationApi\Token;
  * shape (#14). The three tests here that only a network can satisfy skip in the
  * single-site process.
  *
- * **Checked by hand-applied mutations, not `--mutate`.** `Plugin::boot()` calls
- * `TokenPage::register()` during the test bootstrap, so the class is loaded
- * before the mutation runner starts and cannot be mutated (D-023). Ten edits to
+ * **Checked by hand-applied mutations when written.** `Plugin::boot()` calls
+ * `TokenPage::register()` during the test bootstrap, which was then taken to
+ * mean the class cannot be mutated; a mutant child does load it from the
+ * mutated copy (D-023's amendment, #139). Ten edits to
  * `TokenPage.php` were applied one at a time; nine failed a test here. The one
  * that survives turns `expires <= time()` into `expires < time()` in
  * `renderOverlap()`: it differs only when `expires` equals the current second
