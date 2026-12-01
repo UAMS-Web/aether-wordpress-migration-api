@@ -194,6 +194,12 @@ Entries are append-only in spirit: superseding one means adding a new entry that
   - **A hand-run child started with `--test-directory=.` is not a control.** There `BootFiles` loads `tests/Integration/Pest.php`, which boots WordPress before the wrapper starts: no marker is printed for `Site.php` or `Plugin.php`, and the byte-identical copy and the `switch_to_blog()` deletion both pass. Leave the option off when running a child by hand.
   - **The pass**: `--mutate --path=includes/Site.php` without `--covered-only` reports 90 tested, 34 untested and 5 uncovered (69.77%), base 19.63 s and mutation 375.67 s, as on #136. The 0.00% recorded above is not reproduced from this setup, and what produced it is not measured.
   - **Scope**: `composer mutate` stays on the three files. D-118 adds a class once a pass over it leaves no unexplained survivor, and #136 records 34 untested in `Site` and 17 in `Plugin`; #156 covers them.
+- **Amended by #156**: `composer mutate` and `mutate-paths` name `Site` and `Plugin` as well, five files. Measured on 2026-12-01 on macOS arm64, PHP 8.4.28, PCOV 1.0.12, from the Integration setup, each file with `--mutate --path=<file>` and no `--covered-only`.
+  - **`Plugin`**: 52 of 52 tested, in the network process.
+  - **`Site`**: 120 tested and 4 uncovered in the network process. The 4 are the single-site refusal of `?site=` (`is_multisite()` false), which the network process cannot reach; the single-site process kills all 4. Its own survivors there are the restore and stamp paths a single site never switches through, each killed in the network process. No mutant survives both.
+  - **Killed** by new tests in `SitePluginEdgeTest.php`: each hook's priority and accepted-argument count; a request outside the namespace; a short-circuit observed between the switch and its restore; an empty `?site=`; a site id sent as a string; the declared `site` parameter; booting once; and a route from every controller, with the controllers filter asked once.
+  - **Deleted** as dead code: the ternary in `stampAfterRequest()`, whose branches return the same object, and the `(string)` cast on `WP_Site`'s flags, which the class declares as strings.
+  - **Annotated**: `Site::$switched`'s default (equivalent; a child with it applied passes the network process), `Plugin::$booted`'s default (a property default is not an executable line, so no test is selected for it; applied by hand, the network process fails at its first request), and the `0` fallback of the site id (`-1` is refused by the same check).
 - **Ref** — #15
 
 ---
@@ -1486,6 +1492,7 @@ Entries are append-only in spirit: superseding one means adding a new entry that
 - **Why now**: `v0.18.0` lets the `mutate` job boot WordPress and its test database, which `composer mutate` needs and which was the reason D-112 left the job off.
 - **Why three files and not `includes/`**: the job passes `--min=100`, so a pull request that changes a class with a survivor fails `CI`. The local pass recorded on #136 has untested mutants in 23 of the 27 files under `includes/`.
 - **Weekly**: #135 schedules the same pass over the three files, so a dependency or tooling change that no pull request touches is seen.
+- **Amended by #156**: `Site` and `Plugin` are added, so the paths are five files. D-023's amendment for #156 records the passes.
 - **What widens it**: a class is added once a pass over it leaves no survivor, each one killed, deleted or annotated (D-059). #138 covers the secret path in `Auth`, whose lines `--covered-only` drops, and #139 covers `Site` and `Plugin`. The counts for the other 21 are on #136.
 - **`composer mutate` is one command**: it was three, one per file, and the job's `--path` was appended to each, where the last `--path` wins, so each changed file was mutated three times. The job's log check also reads only the first summary. One command over the three paths fixes both, and the paths are the same.
 - **Not a score target**: `--min=100` is the job's way of failing on any survivor, which is D-059's criterion. An annotated mutant is not created, so it does not count against it.

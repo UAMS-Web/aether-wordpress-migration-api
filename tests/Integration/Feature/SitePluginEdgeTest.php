@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+use UAMSWeb\Aether\WordPressImporter\MigrationApi\Admin\TokenPage;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\Auth;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\Plugin;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\IndexController;
@@ -63,6 +64,39 @@ function siteEdgeHook(string $hook): array
     $registered = is_array($hooks) ? ($hooks[$hook] ?? null) : null;
 
     return $registered instanceof WP_Hook ? $registered->callbacks : [];
+}
+
+/**
+ * Where a hook holds one callback: each `[priority, accepted_args]` pair.
+ *
+ * @param  array{0: class-string, 1: string}  $callback
+ * @return list<array{0: int, 1: mixed}>
+ */
+function siteEdgeRegistrations(string $hook, array $callback): array
+{
+    $found = [];
+
+    foreach (siteEdgeHook($hook) as $priority => $callbacks) {
+        foreach (is_array($callbacks) ? $callbacks : [] as $entry) {
+            if (is_array($entry) && ($entry['function'] ?? null) === $callback) {
+                $found[] = [(int) $priority, $entry['accepted_args'] ?? null];
+            }
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * Take one callback off a hook at every priority it holds.
+ *
+ * @param  array{0: class-string, 1: string}  $callback
+ */
+function siteEdgeUnhook(string $hook, array $callback): void
+{
+    foreach (siteEdgeRegistrations($hook, $callback) as [$priority]) {
+        remove_filter($hook, $callback, $priority);
+    }
 }
 
 /**
@@ -129,10 +163,21 @@ describe('Site', function (): void {
 
         add_filter('rest_pre_dispatch', $answer, 5);
 
+        // Which site is current between the switch (10) and the restore that
+        // follows a short-circuit (`PHP_INT_MAX`).
+        $during = null;
+        $probe = static function (mixed $result) use (&$during): mixed {
+            $during = get_current_blog_id();
+
+            return $result;
+        };
+        add_filter('rest_pre_dispatch', $probe, 12);
+
         try {
             $response = siteEdgeIndex($second);
         } finally {
             remove_filter('rest_pre_dispatch', $answer, 5);
+            remove_filter('rest_pre_dispatch', $probe, 12);
 
             if ($acf instanceof ACF_Rest_Api) {
                 add_filter('rest_pre_dispatch', [$acf, 'initialize'], 10, 3);
@@ -140,9 +185,81 @@ describe('Site', function (): void {
         }
 
         expect($ran)->toBe(1)
+            ->and($during)->toBe($original)
             ->and(errorCode($response))->toBe('earlier_filter')
             ->and(Site::isSwitched())->toBeFalse()
             ->and(get_current_blog_id())->toBe($original);
+    });
+
+    it('registers each callback at its priority, taking all three arguments', function (): void {
+        // Each callback reads all three arguments it is declared with, and
+        // `WP_Hook` passes no more than `accepted_args`, so the count is part
+        // of the registration, beside the order the priorities set.
+        $expected = [
+            ['rest_pre_dispatch', 'switchForRequest', 10],
+            ['rest_pre_dispatch', 'restoreIfShortCircuited', PHP_INT_MAX],
+            ['rest_request_after_callbacks', 'restoreAfterCallbacks', PHP_INT_MAX],
+            ['rest_request_after_callbacks', 'stampAfterCallbacks', PHP_INT_MAX],
+            ['rest_post_dispatch', 'stampAfterRequest', 9],
+            ['rest_post_dispatch', 'restoreAfterRequest', 10],
+        ];
+
+        foreach ($expected as [$hook, $method]) {
+            siteEdgeUnhook($hook, [Site::class, $method]);
+        }
+
+        // The control: nothing is left for the registration to be confused with.
+        expect(siteEdgeRegistrations('rest_pre_dispatch', [Site::class, 'switchForRequest']))->toBe([]);
+
+        Site::register();
+
+        foreach ($expected as [$hook, $method, $priority]) {
+            expect(siteEdgeRegistrations($hook, [Site::class, $method]))->toBe([[$priority, 3]], $hook.' '.$method);
+        }
+    });
+
+    it('leaves a request outside its namespace alone, whatever its site parameter', function (): void {
+        $outside = new WP_REST_Request('GET', '/wp/v2/types');
+        $outside->set_param('site', 'abc');
+
+        // The control: the same parameter on this namespace is refused.
+        expect(siteEdgeIndex('abc')->get_status())->toBe(400);
+
+        $response = rest_do_request($outside);
+
+        expect($response->get_status())->toBe(200)
+            ->and(Site::isSwitched())->toBeFalse();
+    });
+
+    it('treats an empty site parameter as no site parameter', function (): void {
+        $response = siteEdgeIndex('');
+
+        expect($response->get_status())->toBe(200)
+            ->and(payload($response, 'site', 'id'))->toBe(get_current_blog_id());
+    });
+
+    it('reads a site id sent as a string, as a query string sends it', function (): void {
+        $second = makeSite();
+
+        $response = siteEdgeIndex((string) $second);
+
+        expect($response->get_status())->toBe(200)
+            ->and(payload($response, 'site', 'id'))->toBe($second)
+            ->and($response->get_headers()[Site::SITE_HEADER] ?? null)->toBe((string) $second);
+    })->skip(! is_multisite(), networkOnly('a single site refuses every `?site=` before reading its value'));
+
+    it('declares the site parameter on each route as a positive integer blog id', function (): void {
+        $routes = rest_get_server()->get_routes('uamswp-migration/v1');
+        $route = $routes['/uamswp-migration/v1/options'] ?? null;
+        $endpoint = is_array($route) ? ($route[0] ?? null) : null;
+        $args = is_array($endpoint) && is_array($endpoint['args'] ?? null) ? $endpoint['args'] : [];
+
+        expect($args['site'] ?? null)->toBe([
+            'description' => 'Blog id to read, for network installs. Defaults to the site handling the request.',
+            'type' => 'integer',
+            'minimum' => 1,
+            'sanitize_callback' => 'absint',
+        ]);
     });
 
     it('stamps the answering site and restores on rest_post_dispatch', function (): void {
@@ -192,6 +309,14 @@ describe('Plugin', function (): void {
 
     it('wires the site switch ahead of the auth gate when it boots', function (): void {
         $fresh = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
+
+        // Taken off first, so what the fresh boot adds is all that is read.
+        siteEdgeUnhook('rest_pre_dispatch', [Auth::class, 'guardNamespace']);
+        siteEdgeUnhook('rest_authentication_errors', [Auth::class, 'answerAuthenticationErrors']);
+        siteEdgeUnhook('network_admin_menu', [TokenPage::class, 'addPage']);
+        siteEdgeUnhook('admin_menu', [TokenPage::class, 'addPage']);
+        siteEdgeUnhook('shutdown', [Site::class, 'restore']);
+
         $before = siteEdgeCallbackCount('rest_api_init');
 
         $fresh->boot();
@@ -205,8 +330,10 @@ describe('Plugin', function (): void {
                 ->and(has_filter('rest_pre_dispatch', [Site::class, 'restoreIfShortCircuited']))->toBe(PHP_INT_MAX)
                 ->and(has_filter('rest_post_dispatch', [Site::class, 'stampAfterRequest']))->toBe(9)
                 ->and(has_filter('rest_post_dispatch', [Site::class, 'restoreAfterRequest']))->toBe(10)
-                ->and(has_filter('rest_authentication_errors', [Auth::class, 'answerAuthenticationErrors']))->toBe(10)
-                ->and(has_action('shutdown', [Site::class, 'restore']))->toBe(0);
+                ->and(siteEdgeRegistrations('rest_pre_dispatch', [Auth::class, 'guardNamespace']))->toBe([[11, 3]])
+                ->and(siteEdgeRegistrations('rest_authentication_errors', [Auth::class, 'answerAuthenticationErrors']))->toBe([[10, 1]])
+                ->and(siteEdgeRegistrations(is_multisite() ? 'network_admin_menu' : 'admin_menu', [TokenPage::class, 'addPage']))->toBe([[10, 1]])
+                ->and(siteEdgeRegistrations('shutdown', [Site::class, 'restore']))->toBe([[0, 1]]);
         } finally {
             remove_action('rest_api_init', [$fresh, 'registerRoutes']);
         }
@@ -214,12 +341,70 @@ describe('Plugin', function (): void {
         expect(siteEdgeCallbackCount('rest_api_init'))->toBe($before);
     });
 
+    it('boots once, so a second boot puts back nothing taken off since', function (): void {
+        $fresh = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
+
+        $fresh->boot();
+
+        try {
+            remove_action('shutdown', [Site::class, 'restore'], 0);
+
+            // The control: the removal took.
+            expect(has_action('shutdown', [Site::class, 'restore']))->toBeFalse();
+
+            $fresh->boot();
+
+            expect(has_action('shutdown', [Site::class, 'restore']))->toBeFalse();
+        } finally {
+            remove_action('rest_api_init', [$fresh, 'registerRoutes']);
+        }
+    });
+
+    it('registers a route from every controller, asking the filter once', function (): void {
+        $fresh = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
+        $asked = 0;
+        $count = static function (mixed $controllers) use (&$asked): mixed {
+            $asked++;
+
+            return $controllers;
+        };
+
+        // A server no `rest_api_init` has run on, so every route on it is the
+        // fresh instance's.
+        $server = new WP_REST_Server;
+        $GLOBALS['wp_rest_server'] = $server;
+
+        add_filter('uamswp_migration_api_controllers', $count);
+
+        try {
+            $fresh->registerRoutes();
+
+            // Read before the second call, which takes the controllers the
+            // first one kept, so these are the routes the first call made.
+            $routes = array_keys($server->get_routes('uamswp-migration/v1'));
+
+            $fresh->registerRoutes();
+        } finally {
+            remove_filter('uamswp_migration_api_controllers', $count);
+        }
+
+        $served = static fn (string $prefix): bool => array_filter($routes, static fn (string $route): bool => str_starts_with($route, $prefix)) !== [];
+
+        expect($asked)->toBe(1)
+            ->and($routes)->toContain('/uamswp-migration/v1/');
+
+        foreach (['authors', 'sites', 'forms/gravity', 'options', 'posts/', 'redirects/', 'terms/'] as $path) {
+            expect($served('/uamswp-migration/v1/'.$path))->toBeTrue($path);
+        }
+    });
+
     it('keeps no controllers when the controllers filter returns something other than a list', function (): void {
         $only = new ReflectionMethod(Plugin::class, 'onlyControllers');
         $index = new IndexController;
 
-        // The control: a list keeps its controllers and drops the rest.
-        expect($only->invoke(null, [$index, 'not a controller']))->toBe([$index])
+        // The control: a list keeps its controllers and drops the rest, and
+        // what it keeps is a list again, not the input's keys.
+        expect($only->invoke(null, ['not a controller', $index]))->toBe([$index])
             ->and($only->invoke(null, 'not a list'))->toBe([]);
     });
 });

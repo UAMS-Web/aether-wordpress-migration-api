@@ -48,9 +48,9 @@ defaults:
 #     boot WordPress against MySQL. The `pest` job below stays.
 #
 # The `mutate` job (#141, D-118) runs `composer mutate` on whichever of the
-# three files D-023 scopes it to a pull request or a push changes, and passes
+# files D-023 and D-118 scope it to a pull request or a push changes, and passes
 # with nothing to mutate when it changes none of them. A scheduled or manually
-# dispatched run mutates all three. Its result gates `CI`.
+# dispatched run mutates all of them. Its result gates `CI`.
 # `mutate-paths` names those files and not `includes/`, where most classes have
 # recorded survivors. `composer mutate` boots WordPress, so the call
 # passes `mutate-wordpress: true`, which stands up MySQL, WordPress and the
@@ -161,7 +161,7 @@ defaults:
 # where it exists. The `CI` job itself runs once, on Linux.
 #
 # SCHEDULED RUNS (#135). The `schedule:` trigger runs on the default branch
-# only, for the full mutation pass over the three files `mutate-paths` names,
+# only, for the full mutation pass over the files `mutate-paths` names,
 # and starts the `checks` call and `CI`, nothing else. The plain jobs would
 # repeat what the push to `main` already ran on the same commit, so
 # `load-guard`, the head of the chain, and `mutate-ignore-breadth`, the first
@@ -481,9 +481,10 @@ jobs:
       # (#141). The suite chooses a network itself, and the WordPress version
       # and database image defaults match the `pest` job below.
       mutate-wordpress: true
-      # The three files D-023 scopes `composer mutate` to, not `includes/`. A
-      # class is added once a pass over it leaves no survivor (D-118).
-      mutate-paths: includes/Pagination.php includes/Config.php includes/Auth.php
+      # The files `composer mutate` is scoped to, not `includes/`: D-023's
+      # three, and each class added since because a pass over it leaves no
+      # survivor (D-118; `Site` and `Plugin`, #156).
+      mutate-paths: includes/Pagination.php includes/Config.php includes/Auth.php includes/Site.php includes/Plugin.php
       # The changed-tests report (#124). Only the unit suite runs without
       # WordPress; tests/Integration needs a WordPress install and a database the
       # called job cannot provide, and its files would be reported as not run.

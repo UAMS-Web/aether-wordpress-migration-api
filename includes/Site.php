@@ -31,6 +31,11 @@ final class Site
     /**
      * Whether this request switched sites and still owes a restore.
      */
+    // Equivalent for FalseToTrue (#156): the first `restore()` would call
+    // `restore_current_blog()` with no switch made, which returns false and
+    // changes nothing, then clear the flag. A child with this mutant applied
+    // passes the whole network process.
+    // @pest-mutate-ignore:FalseToTrue
     private static bool $switched = false;
 
     /**
@@ -207,6 +212,9 @@ final class Site
 
         // Mixed off the request even with a declared schema — a caller can
         // always send something the schema does not describe.
+        // Equivalent for DecrementInteger (#156): a fallback of -1 is refused
+        // by the `< 1` check below exactly as 0 is.
+        // @pest-mutate-ignore:DecrementInteger
         $site_id = is_numeric($requested) ? (int) $requested : 0;
 
         if ($site_id < 1) {
@@ -231,9 +239,10 @@ final class Site
             );
         }
 
-        // Archived, deleted and spam sites are not migration sources.
+        // Archived, deleted and spam sites are not migration sources. `WP_Site`
+        // declares each flag a string, as its row stores it.
         foreach (['archived', 'deleted', 'spam'] as $flag) {
-            if ((string) $site->{$flag} === '1') {
+            if ($site->{$flag} === '1') {
                 return new WP_Error(
                     'uamswp_migration_api_unavailable_site',
                     sprintf(
@@ -332,9 +341,11 @@ final class Site
     ): WP_REST_Response {
         unset($server);
 
-        $stamped = self::stamp($response, $request);
+        // `stamp()` sets the header on the object it was given and returns
+        // that object, so the response passed in is the stamped one.
+        self::stamp($response, $request);
 
-        return $stamped instanceof WP_REST_Response ? $stamped : $response;
+        return $response;
     }
 
     /**
@@ -357,13 +368,6 @@ final class Site
     }
 
     /**
-     * Restore the original site if one was switched away from.
-     *
-     * Safe to call repeatedly, and called from four places for the reasons in
-     * `register()`. `Plugin::boot()` also wires it to `shutdown` as the backstop
-     * for the one dispatch exit no hook covers.
-     */
-    /**
      * Whether this request was sent to a site other than the one that booted it.
      *
      * Exists for the discovery endpoints, which serve registration-scoped data.
@@ -382,6 +386,13 @@ final class Site
         return self::$switched;
     }
 
+    /**
+     * Restore the original site if one was switched away from.
+     *
+     * Safe to call repeatedly, and called from four places for the reasons in
+     * `register()`. `Plugin::boot()` also wires it to `shutdown` as the backstop
+     * for the one dispatch exit no hook covers.
+     */
     public static function restore(): void
     {
         if (! self::$switched) {

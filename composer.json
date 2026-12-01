@@ -76,7 +76,7 @@
         ],
         "mutate": [
             "Composer\\Config::disableProcessTimeout",
-            "@php tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=. --mutate --covered-only --path=includes/Pagination.php,includes/Config.php,includes/Auth.php"
+            "@php tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=. --mutate --covered-only --path=includes/Pagination.php,includes/Config.php,includes/Auth.php,includes/Site.php,includes/Plugin.php"
         ],
         "mutate:secret": [
             "Composer\\Config::disableProcessTimeout",
