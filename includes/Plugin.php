@@ -58,6 +58,11 @@ final class Plugin
     /**
      * Guard against double bootstrapping.
      */
+    // Not selectable for FalseToTrue (#156): a property default is not an
+    // executable line, so no test covers it and the mutant is never run. Run
+    // by hand, the mutant boots nothing and the network process fails at its
+    // first request.
+    // @pest-mutate-ignore:FalseToTrue
     private bool $booted = false;
 
     /**
