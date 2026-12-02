@@ -113,7 +113,7 @@ function ciCallJob(): string
  */
 function ciCalledChainTag(): string
 {
-    return 'v0.18.0';
+    return 'v0.20.0';
 }
 
 /**
@@ -123,8 +123,10 @@ function ciCalledChainTag(): string
  * The chain's `pest` job is switched off by the call's input and is not listed:
  * this repository runs its Pest suites as its own `pest` job. Its `mutate` job
  * runs (#141) and is not listed either: it runs on Linux alone whatever
- * `windows-jobs` names, and `composer mutate` is outside the local chain. The
- * chain's optional jobs are off unless an input turns them on, and the call
+ * `windows-jobs` names, and `composer mutate` is outside the local chain. Nor
+ * are `mutate-plan` and, from v0.19.0, `mutate-coverage`, which run beside it
+ * on Linux alone; with `mutate-shared-coverage` left off, `mutate-coverage`
+ * produces no report and runs no test (#167). The chain's optional jobs are off unless an input turns them on, and the call
  * turns on one: `changed-tests`, from v0.16.0 (#124).
  *
  * @return array<string, string>
