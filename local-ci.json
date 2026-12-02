@@ -74,7 +74,7 @@
     {
       "name": "synced-files",
       "_note": "A hand edit to a file the shared sync manages fails the run. Run remotely by the called chain's synced-files job (#49).",
-      "run": "node .claude/skills/synced-files/scripts/check-synced-files.mjs",
+      "run": "node .claude/skills/synced-files/scripts/check-synced-files.mjs && node .claude/skills/synced-files/scripts/check-workflow-copies.mjs",
       "always": true,
       "requires": ["bin:node"]
     },
