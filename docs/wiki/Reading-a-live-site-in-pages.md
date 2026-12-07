@@ -1,4 +1,4 @@
-Written against `main` after v0.8.9.
+Written against v0.11.3.
 
 A migration pages through a site while editors keep working on it. This page covers how to read a whole collection, what an edit or a deletion during the read does to it, and how to re-pull only what changed since the last run.
 

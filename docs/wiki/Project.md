@@ -1,10 +1,10 @@
-Written against `main` after v0.8.9.
+Written against v0.11.3.
 
 The plugin is developed in [`UAMS-Web/aether-wordpress-migration-api`](https://github.com/UAMS-Web/aether-wordpress-migration-api) by UAMS Web Services. Its consumer is the [Statamic importer](https://github.com/UAMS-Web/wordpress-importer), and the migration it serves is tracked in [`wordpress-importer#358`](https://github.com/UAMS-Web/wordpress-importer/issues/358).
 
 ## Temporary by design
 
-The plugin exists for the WordPress to Statamic migration. When that completes it is deactivated and deleted. It creates no tables and writes one network option, the token's hash.
+The plugin exists for the WordPress to Statamic migration. When that completes it is deactivated and deleted. It creates no tables and writes one option, the token's hash: a network option on a multisite, and an ordinary option on a single site.
 
 ## What it does not do yet
 

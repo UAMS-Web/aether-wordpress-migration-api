@@ -1,4 +1,4 @@
-Written against `main` after v0.8.9.
+Written against v0.11.3.
 
 Values are returned raw: as stored, un-resolved and un-composed. Nothing is rendered, merged or resolved to a display value. This page lists the fields of each record; the routes that return them are on [Endpoints](Endpoints.md).
 
@@ -15,7 +15,7 @@ Values are returned raw: as stored, un-resolved and un-composed. Nothing is rend
 | `terms` | A map of taxonomy to `[{term_id, slug, name, parent, description}]`, for exposed taxonomies only. |
 | `attachment` | `null` except on attachments: `{url, mime_type, file, alt, metadata}`, with `file` relative to the uploads folder. |
 | `meta` | Every postmeta row exactly as stored, as `key: [values]`. Underscore-prefixed keys are included. A TablePress table also carries `_tablepress_export_table_id`, which the API adds. |
-| `acf` | `{keys, names, name_collisions, defaulted: {keys, names}}`: ACF values read through ACF itself, by field key and by field name. |
+| `acf` | `{keys, names, name_collisions, defaulted: {keys, names}}`: ACF values read through ACF itself, by field key and by field name. On a site where ACF is not loaded every list is empty; `meta` still carries the raw rows. |
 | `identifiers` | `null`, or a map of configured identifier names to a string (or a list of strings), for the post types configured to carry them. |
 
 **Both meta shapes are on every record.** `meta` is what WXR would serialize, so an importer written for WXR runs unchanged. `acf` is read through ACF's own value function, which is the only route to values a site keeps in ACF's custom tables rather than in postmeta.
@@ -33,7 +33,7 @@ Values are returned raw: as stored, un-resolved and un-composed. Nothing is rend
 | Field | Holds |
 | --- | --- |
 | `options` | Option name to value, with serialized values decoded. Withheld options are left out. |
-| `acf` | ACF options-page values by page, with withheld fields removed. |
+| `acf` | ACF options-page values by page, with withheld fields removed. Empty on a site where ACF is not loaded. |
 | `denylist` | `{reviewed_against, current, stale, added, removed}`: `reviewed_against` and `current` count the plugins the denylist was reviewed against and the plugins active now; `added` and `removed` list the difference; `stale` is `true` when an active plugin is missing from the reviewed list (a removed one does not set it). |
 | `denied` | `{total, by_name, by_shape}`: how many values were withheld. Counts only, never names. |
 | `plugins` | `[{path, scope, header}]`: each active plugin, `site` or `network`, with its name, version and text domain; `header` is `null` when the active path is not installed. |
