@@ -1,4 +1,4 @@
-Written against `main` after v0.8.9.
+Written against v0.11.3.
 
 On a multisite network, every route reads one site. This page covers choosing that site with `site`, and checking which site answered.
 

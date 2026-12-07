@@ -1,4 +1,4 @@
-Written against `main` after v0.8.9.
+Written against v0.11.3.
 
 Every route needs one of three credentials: a token issued from this plugin's own admin page, a WordPress user holding the capability on the site being read, or a shared secret in `wp-config.php`. There is no anonymous path: the API serves unpublished content and raw site settings.
 

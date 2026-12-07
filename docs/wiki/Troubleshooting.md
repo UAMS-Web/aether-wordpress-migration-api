@@ -1,4 +1,4 @@
-Written against `main` after v0.8.9.
+Written against v0.11.3.
 
 - [Every request answers 401, including one with the right key](#every-request-answers-401-including-one-with-the-right-key)
 - [A signed-in user gets 403](#a-signed-in-user-gets-403)
