@@ -149,6 +149,11 @@ final class DiscoveryPayload
                 if ($hadLocale) {
                     $GLOBALS['locale'] = $locale;
                 } else {
+                    // PHPStan carries the array_key_exists() result above into this
+                    // branch, but get_bloginfo_rss('language') in the try block
+                    // reaches get_locale(), which writes the global after that
+                    // check, so the key can exist here.
+                    // @phpstan-ignore unset.offset
                     unset($GLOBALS['locale']);
                 }
             }
