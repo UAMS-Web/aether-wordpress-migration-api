@@ -175,6 +175,15 @@ parameters:
             message: '#of internal class Pest\\#'
             path: tests
 
+        # The same, for the architecture plugin: `expect()->not->toUse()` returns
+        # Pest\Arch\Contracts\ArchExpectation, an interface Pest tags @internal,
+        # and `->ignoring()` on it is how a rule leaves a namespace out (#176).
+        # Pinned by identifier, by the Pest namespace, and to tests/ as above.
+        -
+            identifier: method.internalInterface
+            message: '#of internal interface Pest\\#'
+            path: tests
+
         # `$this` inside a Pest `it()` closure analyzes as `PHPUnit\Framework\TestCase`
         # regardless of `uses(WordPressTestCase::class)->in('Feature')` — that binding
         # is a Pest runtime mechanism, invisible to static analysis without
