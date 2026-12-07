@@ -243,3 +243,9 @@ phpversion
 sprintf
 strtolower
 wcag
+esac
+gsub
+inrun
+inscore
+intests
+perfile
