@@ -389,7 +389,7 @@ if ($unauthenticated['status'] === 0) {
 
     check(
         'a core route carries no site header, so the stamping is namespace-gated',
-        $core['status'] === 200 && ($core['site'] === '' || $core['site'] === null),
+        $core['status'] === 200 && $core['site'] === '',
         sprintf('status %d, header %s', $core['status'], var_export($core['site'], true))
     );
 }
