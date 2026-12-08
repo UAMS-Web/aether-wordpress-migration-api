@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 Values are returned raw: as stored, un-resolved and un-composed. Nothing is rendered, merged or resolved to a display value. This page lists the fields of each record; the routes that return them are on [Endpoints](Endpoints.md).
 
 ## Post record

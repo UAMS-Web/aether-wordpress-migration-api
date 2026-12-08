@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 At the end of this page you will have a token for one site, proof that the API accepts it and refuses everything else, and the first page of one post type.
 
 The examples use `https://example.test` for the site and `KEY` for the token. Replace both with your own values, and keep the token out of tickets, chat logs and your shell history.

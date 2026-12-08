@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 - [Every request answers 401, including one with the right key](#every-request-answers-401-including-one-with-the-right-key)
 - [A signed-in user gets 403](#a-signed-in-user-gets-403)
 - [A request answers 200 with another site's content](#a-request-answers-200-with-another-sites-content)

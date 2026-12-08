@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 Every error is a standard WordPress REST error: a JSON body with `code`, `message` and `data.status`. Match on `code`, not on the message.
 
 ## Credentials
