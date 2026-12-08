@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 The Aether WordPress Migration API is a read-only WordPress plugin that serves raw, current content to the Statamic importer, in place of hand-made WordPress XML (WXR) exports and plugin export files. It runs on a multisite network or a single-site install, and it is deleted when the migration completes.
 
 This wiki holds the documentation for people who install it and for the consumers that read from it: a first read, task guides, the reference and troubleshooting. The [README](https://github.com/UAMS-Web/aether-wordpress-migration-api#readme) keeps the overview, why the plugin exists, and how to run its tests and CI.

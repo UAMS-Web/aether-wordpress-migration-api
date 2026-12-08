@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 The plugin has no settings screen beyond the token page. What it serves is decided by a configuration file, one constant and four filters.
 
 ## Configuration file

@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 The plugin is developed in [`UAMS-Web/aether-wordpress-migration-api`](https://github.com/UAMS-Web/aether-wordpress-migration-api) by UAMS Web Services. Its consumer is the [Statamic importer](https://github.com/UAMS-Web/wordpress-importer), and the migration it serves is tracked in [`wordpress-importer#358`](https://github.com/UAMS-Web/wordpress-importer/issues/358).
 
 ## Temporary by design

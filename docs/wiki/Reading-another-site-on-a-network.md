@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 On a multisite network, every route reads one site. This page covers choosing that site with `site`, and checking which site answered.
 
 ## Choose the site

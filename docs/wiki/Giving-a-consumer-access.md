@@ -1,5 +1,3 @@
-Written against v0.11.3.
-
 Every route needs one of three credentials: a token issued from this plugin's own admin page, a WordPress user holding the capability on the site being read, or a shared secret in `wp-config.php`. There is no anonymous path: the API serves unpublished content and raw site settings.
 
 **Use the token.** It is what the migration deploys, and it is the only one of the three that is scoped to a single network, revocable on its own, and carries no WordPress identity at all. The shared secret is one value across every network with no per-consumer revocation; an application password would grant `manage_network_options`, which is write-capable network administration, in order to perform a read.
