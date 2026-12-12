@@ -984,3 +984,79 @@ it('lists the installed plugins from disk when nothing stands in for them', func
         ['path' => $path, 'scope' => 'site', 'header' => $fromFile],
     ]);
 });
+
+/**
+ * The `network_options` block of the response.
+ *
+ * @return array<string, mixed>
+ */
+function networkOptionsPayload(): array
+{
+    $network = payload(optionsGet(), 'network_options');
+
+    assert(\is_array($network), 'the options endpoint did not return a network_options block');
+
+    /** @var array<string, mixed> $network */
+    return $network;
+}
+
+it('serves the Embedded Forms allowed origins exactly as the network stores them', function (): void {
+    // #200. The list lives in `sitemeta`, which the `options` block never
+    // reads, so before this the importer had no way to learn which migrated
+    // forms would render. Served as stored: a list of strings, unmodified.
+    $origins = ['https://forms.example.edu', 'https://apps.example.edu:8443'];
+    update_site_option('uamswp_embedded_forms_allowed_origins', $origins);
+
+    expect(networkOptionsPayload())->toBe(['uamswp_embedded_forms_allowed_origins' => $origins])
+        // A network option, so it is not also served as a site row.
+        ->and(optionsPayload())->not->toHaveKey('uamswp_embedded_forms_allowed_origins');
+})->skip(! is_multisite(), 'a network option lives in sitemeta only on a network');
+
+it('serves nothing for the allowed origins where the network has none', function (): void {
+    delete_site_option('uamswp_embedded_forms_allowed_origins');
+
+    expect(networkOptionsPayload())->toBe([]);
+})->skip(! is_multisite(), 'a network option lives in sitemeta only on a network');
+
+it('serves the stored allowed origins, not what a filter on the network option returns', function (): void {
+    // Read through `storedNetworkOption()` for the reason it gives: a
+    // `site_option_{$name}` filter can rewrite a value on the way out.
+    update_site_option('uamswp_embedded_forms_allowed_origins', ['https://forms.example.edu']);
+    $filter = static fn (): array => ['https://filtered.example.edu'];
+    add_filter('site_option_uamswp_embedded_forms_allowed_origins', $filter);
+
+    try {
+        expect(networkOptionsPayload())->toBe(['uamswp_embedded_forms_allowed_origins' => ['https://forms.example.edu']]);
+    } finally {
+        remove_filter('site_option_uamswp_embedded_forms_allowed_origins', $filter);
+    }
+})->skip(! is_multisite(), 'a network option lives in sitemeta only on a network');
+
+it('does not withhold the allowed origins, and counts nothing for them', function (): void {
+    // The name matches no denylist pattern and an origin has no credential
+    // shape, so the list is served and the withheld counts do not move.
+    delete_site_option('uamswp_embedded_forms_allowed_origins');
+    $before = payload(optionsGet(), 'denied');
+
+    update_site_option('uamswp_embedded_forms_allowed_origins', ['https://forms.example.edu']);
+
+    expect(payload(optionsGet(), 'denied'))->toBe($before)
+        ->and(networkOptionsPayload())->toHaveKey('uamswp_embedded_forms_allowed_origins');
+})->skip(! is_multisite(), 'a network option lives in sitemeta only on a network');
+
+it('withholds a credential stored under the allowed origins, and counts it', function (): void {
+    // The shape rule holds for the network option as for a site row: a value
+    // that looks like a secret is withheld whatever the option is called.
+    delete_site_option('uamswp_embedded_forms_allowed_origins');
+    $before = payload(optionsGet(), 'denied', 'by_shape');
+    assert(\is_int($before));
+
+    $secret = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc';
+    update_site_option('uamswp_embedded_forms_allowed_origins', [$secret]);
+
+    $response = optionsGet();
+
+    expect(payload($response, 'network_options'))->toBe([])
+        ->and(payload($response, 'denied', 'by_shape'))->toBe($before + 1)
+        ->and((string) wp_json_encode($response->get_data()))->not->toContain($secret);
+})->skip(! is_multisite(), 'a network option lives in sitemeta only on a network');

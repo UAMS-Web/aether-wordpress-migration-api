@@ -222,7 +222,12 @@ it('reads no network option outside the reviewed allowlist', function (): void {
     // also ends in `token`, so `option_denylist`'s `%token` withholds it from
     // `GET /options` on the single-site branch where the record lands in
     // `wp_options`. See `docs/DECISIONS.md` D-063.
-    $allowed = ['active_sitewide_plugins', 'uamswp_migration_api_token'];
+    // `uamswp_embedded_forms_allowed_origins` is the one network option served
+    // (#200): the origins Embedded Forms renders a form from, which the
+    // importer needs. It holds origins only, and `OptionsPayload` passes it
+    // through the same denylist and shape rules as a `wp_options` row, so a
+    // credential stored under it would be withheld and counted, not served.
+    $allowed = ['active_sitewide_plugins', 'uamswp_embedded_forms_allowed_origins', 'uamswp_migration_api_token'];
 
     $unexpected = [];
 
