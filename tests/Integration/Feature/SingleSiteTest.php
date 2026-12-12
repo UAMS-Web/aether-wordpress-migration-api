@@ -171,3 +171,17 @@ it('refuses the token page to an editor with a 403 and issues nothing', function
 
     expect(Token::record())->toBeNull();
 })->skip(is_multisite(), singleSiteOnly('TokenPageTest.php covers the refusal on a network'));
+
+it('serves an empty `network_options` block, since a single site has no `sitemeta`', function (): void {
+    // `update_site_option()` falls through to `update_option()` here, so the
+    // Embedded Forms list is a `wp_options` row and is served under `options`.
+    actAs('administrator');
+    update_site_option('uamswp_embedded_forms_allowed_origins', ['https://forms.example.edu']);
+
+    $response = singleSiteGet('/options');
+    $options = payload($response, 'options');
+
+    expect(payload($response, 'network_options'))->toBe([])
+        ->and($options)->toBeArray()
+        ->and(\is_array($options) ? $options['uamswp_embedded_forms_allowed_origins'] ?? null : null)->toBe(['https://forms.example.edu']);
+})->skip(is_multisite(), singleSiteOnly('only a single site has no sitemeta'));
