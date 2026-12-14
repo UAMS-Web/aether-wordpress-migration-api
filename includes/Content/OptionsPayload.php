@@ -49,6 +49,19 @@ final class OptionsPayload
     private const ACF_OPTION_PREFIX = 'options_';
 
     /**
+     * The network option `UAMS-Web/uamswp-embedded-forms` keeps its allowed
+     * origins in: the list of origins a form may be embedded from, set under
+     * Network Admin, Settings, Embedded Forms.
+     *
+     * The one network option served (#200). The importer needs it to say which
+     * migrated forms will render, and `GET /options` reads `wp_options` only,
+     * so without this it reached no consumer. It is named here rather than read
+     * from a list so that `NetworkOptionGuardTest` resolves the name and holds
+     * it to the reviewed allowlist.
+     */
+    private const EMBEDDED_FORMS_ALLOWED_ORIGINS = 'uamswp_embedded_forms_allowed_origins';
+
+    /**
      * How deep `containsSecret()` will walk into a decoded option value.
      *
      * Sixteen because the deepest real nesting measured on this network is six
@@ -76,7 +89,7 @@ final class OptionsPayload
     /**
      * Build the payload for the current site.
      *
-     * @return array{options: array<string, mixed>, acf: array<string, mixed>, denylist: array<string, mixed>, denied: array{total: int, by_name: int, by_shape: int}, plugins: list<array{path: string, scope: 'site'|'network', header: array{Name: string, Version: string, TextDomain: string}|null}>}
+     * @return array{options: array<string, mixed>, network_options: array<string, mixed>, acf: array<string, mixed>, denylist: array<string, mixed>, denied: array{total: int, by_name: int, by_shape: int}, plugins: list<array{path: string, scope: 'site'|'network', header: array{Name: string, Version: string, TextDomain: string}|null}>}
      */
     public static function build(): array
     {
@@ -122,9 +135,11 @@ final class OptionsPayload
         // it withholds on its own account and reports into the same counters.
         // Before #33 it did not, and a row denied here shipped in full there.
         $acf = self::acf();
+        $network = self::networkOptions();
 
         return [
             'options' => $options,
+            'network_options' => $network['options'],
             'acf' => $acf['pages'],
             'denylist' => self::denylistProvenance($active),
             /*
@@ -140,9 +155,9 @@ final class OptionsPayload
              * signal to look, and it is visible without naming anything.
              */
             'denied' => [
-                'total' => $byName + $byShape + $acf['by_name'] + $acf['by_shape'],
-                'by_name' => $byName + $acf['by_name'],
-                'by_shape' => $byShape + $acf['by_shape'],
+                'total' => $byName + $byShape + $acf['by_name'] + $acf['by_shape'] + $network['by_name'] + $network['by_shape'],
+                'by_name' => $byName + $acf['by_name'] + $network['by_name'],
+                'by_shape' => $byShape + $acf['by_shape'] + $network['by_shape'],
             ],
             'plugins' => self::activePlugins($active),
         ];
@@ -385,6 +400,41 @@ final class OptionsPayload
         }
 
         return $paths;
+    }
+
+    /**
+     * The network options served beside the site's own, keyed by option name.
+     *
+     * One today, `EMBEDDED_FORMS_ALLOWED_ORIGINS`. An unset option is left out
+     * rather than served as `null`, so a consumer reads "no list on this
+     * network" from the key's absence, and a single site, which has no
+     * `sitemeta`, serves an empty block. The value goes through `classify()`
+     * exactly as a `wp_options` row does, so the denylist and the credential
+     * shape rules hold for it and a withheld value is counted, not named.
+     *
+     * @return array{options: array<string, mixed>, by_name: int, by_shape: int}
+     */
+    private static function networkOptions(): array
+    {
+        $options = [];
+        $byName = 0;
+        $byShape = 0;
+
+        $stored = self::storedNetworkOption(self::EMBEDDED_FORMS_ALLOWED_ORIGINS);
+
+        if ($stored !== null) {
+            $verdict = self::classify(self::EMBEDDED_FORMS_ALLOWED_ORIGINS, $stored);
+
+            if ($verdict === self::VERDICT_NAME) {
+                $byName++;
+            } elseif ($verdict === self::VERDICT_SHAPE || $verdict === self::VERDICT_NESTED_KEY) {
+                $byShape++;
+            } else {
+                $options[self::EMBEDDED_FORMS_ALLOWED_ORIGINS] = self::value($stored);
+            }
+        }
+
+        return ['options' => $options, 'by_name' => $byName, 'by_shape' => $byShape];
     }
 
     /**
