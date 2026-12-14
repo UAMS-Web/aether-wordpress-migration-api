@@ -31,12 +31,13 @@ Values are returned raw: as stored, un-resolved and un-composed. Nothing is rend
 | Field | Holds |
 | --- | --- |
 | `options` | Option name to value, with serialized values decoded. Withheld options are left out. |
+| `network_options` | Network options served beside the site's own, by option name. One today: `uamswp_embedded_forms_allowed_origins`, the list of origins `UAMS-Web/uamswp-embedded-forms` renders a form from, as stored (a list of strings). The key is absent when the network has no list. Always empty on a single site, which has no network options table; there the same list is a site row and is served under `options`. |
 | `acf` | ACF options-page values by page, with withheld fields removed. Empty on a site where ACF is not loaded. |
 | `denylist` | `{reviewed_against, current, stale, added, removed}`: `reviewed_against` and `current` count the plugins the denylist was reviewed against and the plugins active now; `added` and `removed` list the difference; `stale` is `true` when an active plugin is missing from the reviewed list (a removed one does not set it). |
 | `denied` | `{total, by_name, by_shape}`: how many values were withheld. Counts only, never names. |
 | `plugins` | `[{path, scope, header}]`: each active plugin, `site` or `network`, with its name, version and text domain; `header` is `null` when the active path is not installed. |
 
-An option is withheld when its name matches the denylist or its value looks like a credential (a token, a key or a long encoded run), at any depth inside a decoded value. ACF field-key references (`_options_<field>`) are never withheld. See [Configuration and hooks](Configuration-and-hooks.md).
+An option, site or network, is withheld when its name matches the denylist or its value looks like a credential (a token, a key or a long encoded run), at any depth inside a decoded value. ACF field-key references (`_options_<field>`) are never withheld. See [Configuration and hooks](Configuration-and-hooks.md).
 
 ## Forms
 
