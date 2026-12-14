@@ -41,12 +41,14 @@
 
 # File types that arrive with the shared skills sync from `uams-claude-skills`
 # (#362): `.claude/sync-manifest.jsonc` and the skill templates, the release-note
-# generator and its test, and the Cursor rule copies under `.cursor/rules/`.
+# generator and its test, the Cursor rule copies under `.cursor/rules/`, and the
+# `export-ignore.gitattributes` template of the `spell-check` skill.
 # They are synced, not edited here, but they are tracked here, so they need a
 # stated policy like any other text file. See #368.
 *.jsonc text eol=lf
 *.py    text eol=lf
 *.mdc   text eol=lf
+*.gitattributes text eol=lf
 
 # Dotfiles carry no extension a glob can match, so they are named literally.
 .gitattributes         text eol=lf
