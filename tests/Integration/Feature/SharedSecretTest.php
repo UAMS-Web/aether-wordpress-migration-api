@@ -6,6 +6,8 @@
 
 declare(strict_types=1);
 
+use UAMSWeb\Aether\WordPressImporter\MigrationApi\Auth;
+
 /*
  * `UAMSWP_MIGRATION_API_SECRET` is a constant, so its two states cannot coexist in
  * one process. Each test below declares which process it belongs to and skips in
@@ -86,6 +88,62 @@ it('refuses a wrong, empty or absent secret even when one is configured', functi
         // but a hand-rolled `str_starts_with` refactor would not be.
         ->and(requestWithSecret(substr($correct, 0, -1))->get_status())->toBe(401)
         ->and(requestWithSecret($correct.'x')->get_status())->toBe(401);
+})->skip(
+    ! defined('UAMSWP_MIGRATION_API_SECRET') || ! is_string(constant('UAMSWP_MIGRATION_API_SECRET')) || constant('UAMSWP_MIGRATION_API_SECRET') === '',
+    'Runs in the process where a secret is configured.'
+);
+
+/**
+ * What `rest_authentication_errors` hears for a header, as WordPress delivers it.
+ *
+ * `wp_magic_quotes()` slashes `$_SERVER` before any REST request is
+ * authorized, and the filter has no request to read, so it reads the header
+ * from there (#216). The header is stored slashed, the way WordPress leaves it,
+ * and removed again before returning.
+ */
+function filterVerdictForSlashedHeader(?string $presented): mixed
+{
+    $wp = $GLOBALS['wp'] ?? null;
+
+    assert($wp instanceof WP, 'the suite boots WordPress, so `$wp` is a real `WP`');
+
+    $wp->query_vars['rest_route'] = '/uamswp-migration/v1/options';
+
+    if ($presented !== null) {
+        $_SERVER['HTTP_X_UAMSWP_MIGRATION_KEY'] = wp_slash($presented);
+    }
+
+    try {
+        return Auth::answerAuthenticationErrors(null);
+    } finally {
+        unset($_SERVER['HTTP_X_UAMSWP_MIGRATION_KEY'], $wp->query_vars['rest_route']);
+    }
+}
+
+/*
+ * The configured secret holds a quote and a backslash, so slashing changes it.
+ * Asserted rather than assumed: a secret WordPress leaves unchanged would let
+ * this pass with the `wp_unslash()` removed.
+ */
+it('accepts the configured secret from the header WordPress has slashed', function (): void {
+    $secret = configuredSecret();
+
+    expect($secret)->toContain("'")
+        ->and($secret)->toContain('\\')
+        ->and(wp_slash($secret))->not->toBe($secret)
+        ->and(filterVerdictForSlashedHeader($secret))->toBeTrue();
+})->skip(
+    ! defined('UAMSWP_MIGRATION_API_SECRET') || ! is_string(constant('UAMSWP_MIGRATION_API_SECRET')) || constant('UAMSWP_MIGRATION_API_SECRET') === '',
+    'Runs in the process where a secret is configured.'
+);
+
+it('still hears nothing from a wrong, empty or absent slashed header', function (): void {
+    $correct = configuredSecret();
+
+    expect(filterVerdictForSlashedHeader('wrong'))->toBeNull()
+        ->and(filterVerdictForSlashedHeader(''))->toBeNull()
+        ->and(filterVerdictForSlashedHeader(null))->toBeNull()
+        ->and(filterVerdictForSlashedHeader(substr($correct, 0, -1)))->toBeNull();
 })->skip(
     ! defined('UAMSWP_MIGRATION_API_SECRET') || ! is_string(constant('UAMSWP_MIGRATION_API_SECRET')) || constant('UAMSWP_MIGRATION_API_SECRET') === '',
     'Runs in the process where a secret is configured.'

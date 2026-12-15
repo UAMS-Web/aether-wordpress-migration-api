@@ -64,7 +64,7 @@
         "test:integration": "@php tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=.",
         "test:integration:secret": [
             "@putenv UAMSWP_MIGRATION_API_TESTS_SINGLE_SITE=",
-            "@putenv WP_TESTS_MIGRATION_SECRET=shared-secret-for-tests",
+            "@putenv WP_TESTS_MIGRATION_SECRET=shared-secret-for-tests-'quote-\\backslash",
             "@php tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=. tests/Integration/Feature/SharedSecretTest.php"
         ],
         "test:integration:single-site": [
@@ -74,7 +74,7 @@
         ],
         "test:integration:single-site:secret": [
             "@putenv UAMSWP_MIGRATION_API_TESTS_SINGLE_SITE=1",
-            "@putenv WP_TESTS_MIGRATION_SECRET=shared-secret-for-tests",
+            "@putenv WP_TESTS_MIGRATION_SECRET=shared-secret-for-tests-'quote-\\backslash",
             "@php tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=. tests/Integration/Feature/SharedSecretTest.php"
         ],
         "mutate": [

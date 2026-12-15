@@ -9,7 +9,7 @@
  * cannot change once set, so each state is a process of its own:
  *
  *     none         none of the three set                               SharedSecretTest.php
- *     secret       WP_TESTS_MIGRATION_SECRET=shared-secret-for-tests   SharedSecretTest.php
+ *     secret       WP_TESTS_MIGRATION_SECRET, holding ' and \          SharedSecretTest.php
  *     empty        UAMSWP_MIGRATION_API_TESTS_EMPTY_SECRET=1           EmptySecretTest.php
  *     non-string   UAMSWP_MIGRATION_API_TESTS_NON_STRING_SECRET=1      NonStringSecretTest.php
  *
@@ -68,7 +68,7 @@ function secretStates(): array
             'test' => 'tests/Integration/Feature/SharedSecretTest.php',
         ],
         'secret' => [
-            'env' => ['WP_TESTS_MIGRATION_SECRET' => 'shared-secret-for-tests'] + $none,
+            'env' => ['WP_TESTS_MIGRATION_SECRET' => 'shared-secret-for-tests-\'quote-\\backslash'] + $none,
             'test' => 'tests/Integration/Feature/SharedSecretTest.php',
         ],
         'empty' => [

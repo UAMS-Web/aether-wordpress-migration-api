@@ -311,8 +311,10 @@ final class Auth
             return $result;
         }
 
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared with hash_equals() and never stored or printed. The missing wp_unslash() refuses a secret holding a quote or backslash, tracked in #216.
-        $presented = $_SERVER['HTTP_'.strtoupper(str_replace('-', '_', self::SECRET_HEADER))] ?? null;
+        // WordPress slashes `$_SERVER` before any REST request is authorized, so
+        // a secret holding a quote or a backslash matches only after `wp_unslash()`.
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a credential: any sanitizer could alter it. Compared with hash_equals() and never stored or printed.
+        $presented = wp_unslash($_SERVER['HTTP_'.strtoupper(str_replace('-', '_', self::SECRET_HEADER))] ?? null);
 
         // Equivalent for EmptyStringToNotEmpty (#295): an empty credential let
         // through here is refused by both readers below, `secretAccepts()` and
