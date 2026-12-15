@@ -35,7 +35,7 @@ return [
     'shared secret (second process)' => [
         'pest' => 'tests/Integration/vendor/bin/pest',
         'args' => $secretTest,
-        'env' => ['UAMSWP_MIGRATION_API_TESTS_SINGLE_SITE' => '', 'WP_TESTS_MIGRATION_SECRET' => 'shared-secret-for-tests'],
+        'env' => ['UAMSWP_MIGRATION_API_TESTS_SINGLE_SITE' => '', 'WP_TESTS_MIGRATION_SECRET' => 'shared-secret-for-tests-\'quoted\'-and-\\slashed'],
     ],
     'Integration, single site' => [
         'pest' => 'tests/Integration/vendor/bin/pest',
@@ -45,6 +45,6 @@ return [
     'shared secret, single site' => [
         'pest' => 'tests/Integration/vendor/bin/pest',
         'args' => $secretTest,
-        'env' => ['UAMSWP_MIGRATION_API_TESTS_SINGLE_SITE' => '1', 'WP_TESTS_MIGRATION_SECRET' => 'shared-secret-for-tests'],
+        'env' => ['UAMSWP_MIGRATION_API_TESTS_SINGLE_SITE' => '1', 'WP_TESTS_MIGRATION_SECRET' => 'shared-secret-for-tests-\'quoted\'-and-\\slashed'],
     ],
 ];

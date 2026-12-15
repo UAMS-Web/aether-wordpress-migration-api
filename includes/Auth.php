@@ -311,8 +311,7 @@ final class Auth
             return $result;
         }
 
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared with hash_equals() and never stored or printed. The missing wp_unslash() refuses a secret holding a quote or backslash, tracked in #216.
-        $presented = $_SERVER['HTTP_'.strtoupper(str_replace('-', '_', self::SECRET_HEADER))] ?? null;
+        $presented = self::presentedCredential();
 
         // Equivalent for EmptyStringToNotEmpty (#295): an empty credential let
         // through here is refused by both readers below, `secretAccepts()` and
@@ -325,6 +324,33 @@ final class Auth
         }
 
         return self::secretAccepts($presented) || self::tokenAccepts($presented) ? true : $result;
+    }
+
+    /**
+     * The credential presented in `SECRET_HEADER`, as the client sent it.
+     *
+     * `wp_magic_quotes()` slashes `$_SERVER` before any REST request is
+     * authorized, so the raw read holds `a\'b` for a header sent as `a'b`, and a
+     * secret holding a quote or a backslash never matched (#216). Stripping the slashes
+     * gives back the bytes the client sent, which is what core's own header
+     * read does for `WP_REST_Request` (`serve_request()` passes
+     * `wp_unslash( $_SERVER )` to `get_headers()`), so both credential paths
+     * now compare the same string.
+     *
+     * Nothing else is done to the value: a sanitizer that strips or rewrites
+     * characters would change the credential being compared. It is compared
+     * with `hash_equals()` and never stored or printed.
+     */
+    private static function presentedCredential(): ?string
+    {
+        $key = 'HTTP_'.strtoupper(str_replace('-', '_', self::SECRET_HEADER));
+
+        if (! isset($_SERVER[$key]) || ! \is_string($_SERVER[$key])) {
+            return null;
+        }
+
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a credential, compared with hash_equals() and never stored or printed; every sanitizer the sniff accepts rewrites characters and would change what is compared.
+        return wp_unslash($_SERVER[$key]);
     }
 
     /**

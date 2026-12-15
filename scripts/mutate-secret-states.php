@@ -8,10 +8,10 @@
  * so no other mutation run scores the shared-secret path (#147). The constant
  * cannot change once set, so each state is a process of its own:
  *
- *     none         none of the three set                               SharedSecretTest.php
- *     secret       WP_TESTS_MIGRATION_SECRET=shared-secret-for-tests   SharedSecretTest.php
- *     empty        UAMSWP_MIGRATION_API_TESTS_EMPTY_SECRET=1           EmptySecretTest.php
- *     non-string   UAMSWP_MIGRATION_API_TESTS_NON_STRING_SECRET=1      NonStringSecretTest.php
+ *     none         none of the three set                                                     SharedSecretTest.php
+ *     secret       WP_TESTS_MIGRATION_SECRET=shared-secret-for-tests-'quoted'-and-\slashed   SharedSecretTest.php
+ *     empty        UAMSWP_MIGRATION_API_TESTS_EMPTY_SECRET=1                                 EmptySecretTest.php
+ *     non-string   UAMSWP_MIGRATION_API_TESTS_NON_STRING_SECRET=1                            NonStringSecretTest.php
  *
  * Each runs `--mutate --path=includes/Auth.php` without `--covered-only`, over
  * that state's test file. The `none` state is the default process, run over
@@ -68,7 +68,7 @@ function secretStates(): array
             'test' => 'tests/Integration/Feature/SharedSecretTest.php',
         ],
         'secret' => [
-            'env' => ['WP_TESTS_MIGRATION_SECRET' => 'shared-secret-for-tests'] + $none,
+            'env' => ['WP_TESTS_MIGRATION_SECRET' => 'shared-secret-for-tests-\'quoted\'-and-\\slashed'] + $none,
             'test' => 'tests/Integration/Feature/SharedSecretTest.php',
         ],
         'empty' => [
