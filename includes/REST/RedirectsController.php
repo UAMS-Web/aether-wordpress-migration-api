@@ -221,6 +221,7 @@ final class RedirectsController extends Controller
             $name = $wpdb->prefix.$table;
 
             $suppressed = $wpdb->suppress_errors();
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table is the site prefix plus a name from this class's own list, and nothing in the query comes from a caller.
             $found = $wpdb->query("SELECT 1 FROM `{$name}` LIMIT 0") !== false;
             $wpdb->suppress_errors($suppressed);
 

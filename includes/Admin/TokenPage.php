@@ -135,6 +135,7 @@ final class TokenPage
      */
     private static function handleSubmission(): ?array
     {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared with a literal and never stored or printed, so a value WordPress slashed, or one not sanitized, can only fail the comparison.
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
             return null;
         }

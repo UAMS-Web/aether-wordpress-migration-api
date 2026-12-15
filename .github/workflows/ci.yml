@@ -12,10 +12,14 @@ on:
   schedule:
     - cron: '37 7 * * 1'
 
-# A scheduled run gets a group of its own: in the one it would share with a push
-# to main, the long pass would hold that push's run in the queue.
+# One group per pull request, so a newer push cancels the run it replaces, and
+# one per commit otherwise (#211). GitHub keeps one waiting run per group, so a
+# group shared by every push to main cancelled a waiting run whenever a newer
+# push arrived, and that commit was left with no run of its own. A scheduled
+# run gets a group of its own as well: in the one it would share with a push on
+# the same commit, the long pass would hold that push's run in the queue.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-schedule' || '' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}${{ github.event_name == 'schedule' && '-schedule' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Nothing here writes. Stated rather than inherited, so a job added later starts
@@ -31,17 +35,25 @@ defaults:
   run:
     shell: bash
 
-# THE SHARED CHAIN (#49, D-112). The `checks` job calls the reusable workflow
-# `UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml` at a release tag, the
-# shared chain the code-quality template's caller form adopts. The tag moves
-# only when this file moves it; Dependabot does not. The call runs these
-# jobs, each reported as `checks / <job name> (<runner>)`, and ends in its own
-# `Chain result` job, which fails unless each of them succeeded:
+# THE SHARED CHAIN (#49, D-112, D-121). The `checks` job calls the reusable
+# workflow `UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml` at a release
+# tag, the shared chain the code-quality template's caller form adopts.
+# Dependabot opens a pull request when a new tag is released (#128, #182); that
+# pull request also moves `ciCalledChainTag()` in `tests/Unit/CiParityTest.php`,
+# and the list of called jobs beside it when the new tag adds or removes one.
+# The call runs these jobs, each reported as `checks / <job name> (<runner>)`,
+# and ends in its own `Chain result` job, which fails unless each of them
+# succeeded:
 #
-#   composer-validate, synced-files, no-emoji, aggregate-needs, pint, rector,
-#   phpstan, mutate-ignore, changed-tests, mutate
+#   composer-validate, synced-files, no-emoji, aggregate-needs, guard,
+#   floor-lint, download-archive, pint, rector, phpstan, phpcs, mutate-ignore,
+#   changed-tests, mutate
 #
-# One of the chain's jobs is switched off with an input, and runs here instead:
+# Four of them are off by default and switched on here (D-121, D-122):
+# `floor-lint` and `download-archive`, which replaced this file's own copies,
+# and `phpcs` (the WordPress security sniffs) and `guard` (no tracked secret or
+# data file). One of the chain's jobs is switched off with an input, and runs
+# here instead:
 #
 #   - `pest: false`. The called `pest` job runs `composer test` with no MySQL
 #     and no WordPress tree, and four of this repository's five Pest processes
@@ -57,27 +69,25 @@ defaults:
 # Integration suite's Composer setup inside that job. It runs on Linux only,
 # whatever `windows-jobs` says, and `local-ci.json` has no counterpart for it.
 #
-# The jobs the chain has no counterpart for stay as plain jobs: the WordPress
-# guards (`load-guard`, `lint-floor`, `floor-functions`, `download-archive`),
-# `glyph` (the repository's own script for the rule the called `no-emoji`
-# checks), `handed-back-workflow`, `spell`, `mutate-ignore-breadth`, `pest` and
-# `node-test`. The called jobs need what this repository carries:
+# The jobs the chain has no counterpart for stay as plain jobs: `load-guard`,
+# `floor-functions`, `spell`, `mutate-ignore-breadth`, `pest` and `node-test`.
+# The called jobs need what this repository carries:
 # `.github/actions/setup/action.yml` (the code-quality template's setup
 # action), the synced `.claude/skills` scripts, and the Composer scripts
-# `test:pint`, `test:refactor` and `stan`.
+# `test:pint`, `test:refactor`, `test:phpcs` and `stan`.
 #
 # REQUIRED CHECKS (D-105). A ruleset for this repository requires three
 # contexts on `main`: `CI`, `Attribution footer` and `Closing keywords`, the
 # same three the Statamic add-ons require. `CI` is the last job in this file; it
 # `needs:` every other job, the call included, runs `if: always()`, and fails
 # unless every needed job reports `success` (a `skipped` or `cancelled` job
-# fails it). The ruleset therefore never lists a job by name: renaming a job
-# changes nothing it requires, and a new job is required once it is added to
-# the `needs:` list of `CI`. Add it there in the same change. Do not rename
-# `CI`. The other two are the jobs of `check-attribution-footer.yml` and
-# `check-closing-keyword-across-lines.yml`. Job names must stay unique across
-# every workflow in this repository. The shared local CI runner
-# (`local-ci.json`) does not gate a merge.
+# fails it, and so does an empty list of results). The ruleset therefore never
+# lists a job by name: renaming a job changes nothing it requires, and a new job
+# is required once it is added to the `needs:` list of `CI`. Add it there in the
+# same change. Do not rename `CI`. The other two are the jobs of
+# `check-attribution-footer.yml` and `check-closing-keyword-across-lines.yml`.
+# Job names must stay unique across every workflow in this repository. The
+# shared local CI runner (`local-ci.json`) does not gate a merge.
 #
 # RUN_REMOTE_CI: off switch (#18). Every job but `CI` is gated on
 # `if: vars.RUN_REMOTE_CI != 'false'`, the call included. Set an Actions
@@ -105,15 +115,12 @@ defaults:
 # `# PARITY:` below, and for the call, the list of called jobs:
 #
 #   load-guard -> "Run the no-vendor load guard"
-#   lint-floor -> "Lint every shipped PHP file on the floor"
 #   floor-functions -> "Check shipped files for functions the floor lacks"
-#   glyph      -> "Run the glyph audit"
-#   handed-back-workflow -> "Check the handed-back workflow against its template"
-#   download-archive -> "Check what the GitHub download holds"
 #   spell      -> "Run cspell"
 #   checks     -> the local jobs validate, synced-files, no-emoji,
-#                 aggregate-needs, pint, rector, phpstan, mutate-ignore and
-#                 changed-tests
+#                 aggregate-needs, floor-lint, download-archive, pint, rector,
+#                 phpstan, phpcs, mutate-ignore and changed-tests, and the
+#                 runner's own `guard` job, which reads `guard.deny`
 #   mutate-ignore-breadth -> "Measure each mutation annotation's breadth"
 #   pest       -> "Run the Pest suites"
 #   node-test  -> "Run the script tests"
@@ -121,14 +128,14 @@ defaults:
 # JOB CHAIN (cost-ordered): the jobs run as a strict sequential chain via
 # `needs:`, shortest -> longest:
 #
-#   load-guard -> lint-floor -> floor-functions -> glyph -> handed-back-workflow -> download-archive -> spell -> checks -> mutate-ignore-breadth -> pest -> node-test
+#   load-guard -> floor-functions -> spell -> checks -> mutate-ignore-breadth -> pest -> node-test
 #
-# Inside the call the chain is the shared one: the four checks that need no
-# install run side by side, then Pint, then Rector and PHPStan, and the
-# mutation-annotation check. The changed-tests report (#124) runs beside them
-# once composer-validate passes: it runs a pull request's changed unit test
-# files against the base branch's source and reports each one, and fails only
-# when the comparison cannot run.
+# Inside the call the chain is the shared one: the checks that need no install
+# run side by side, then Pint, then Rector and PHPStan, and the
+# mutation-annotation check. The changed-tests report (#124) and `phpcs` run
+# beside them once composer-validate passes: changed-tests runs a pull
+# request's changed unit test files against the base branch's source and
+# reports each one, and fails only when the comparison cannot run.
 #
 # node-test runs LAST despite needing neither Composer nor npm, matching where
 # wordpress-importer's reference implementation places it, ported rather than
@@ -139,26 +146,31 @@ defaults:
 # jobs rather than the max. `local-ci.json` sets `chain`, so the local run also
 # stops at the first failure.
 #
-# TWO OPERATING SYSTEMS (#25, D-108). Every link in the chain runs on
-# `ubuntu-latest` and `windows-latest`. A plain job does it as a matrix on
-# `os` that is not fail-fast; the call does it with its `windows-jobs` input,
-# which names every called job that runs, except the Linux-only `mutate`, and
-# gives each a Linux and a Windows
-# leg and no macOS leg. `needs:` names a job id, so each link waits for both
-# legs of the one before it, and `CI` reads each job's combined result, which
-# is `success` only when both legs succeeded. `tests/Unit/CiParityTest.php`
-# fails when a plain job drops a leg, when the call's tag moves without the
-# test's list of called jobs, or when a job on that list is missing from
-# `windows-jobs`. The Windows leg is there to catch what only Windows does
-# (paths, command-line and filter limits, console behavior) on the pull
-# request rather than on the next Windows workstation. Standard runners cost
-# no minutes on a public repository; the cost is wall-clock, since a link
-# waits for its slower leg. `run:` defaults to bash on both, so both legs run
-# the same commands. Two things in the `pest` job differ by operating system:
-# a Windows runner cannot run service containers, so MySQL is a service on
-# Linux and two Windows-only steps (set up MySQL, create the database) on
-# Windows; and the WordPress download converts `RUNNER_TEMP` with `cygpath`
-# where it exists. The `CI` job itself runs once, on Linux.
+# OPERATING SYSTEMS (#25, D-108, amended by D-120). Three jobs run on
+# `ubuntu-latest` and `windows-latest`: `pest` and `node-test`, as plain jobs,
+# and the called `mutate-ignore`, through the call's `windows-jobs` input. Every
+# other job runs on `ubuntu-latest` alone, and none runs on macOS. Those three
+# run code that behaves differently by platform, and they are where every
+# Windows-only defect on record was found; the others read the same files the
+# same way everywhere, which is how the shared standard classifies them.
+# `needs:` names a job id, so each link waits for every leg of the one before
+# it, and `CI` reads each job's combined result, which is `success` only when
+# every leg succeeded. `tests/Unit/CiParityTest.php` fails when a job gains or
+# drops a leg. Two things in the `pest` job differ by operating system: a
+# Windows runner cannot run service containers, so MySQL is a service on Linux
+# and two Windows-only steps (set up MySQL, create the database) on Windows; and
+# the WordPress download converts `RUNNER_TEMP` with `cygpath` where it exists.
+# The `CI` job itself runs once, on Linux.
+#
+# WORDPRESS VERSIONS (#213, D-123). The `pest` job boots the version
+# `wp-phpunit` pins in `tests/Integration/composer.lock`, the 6.8 floor, on
+# both operating systems, and a third leg on Linux boots the WordPress 7.0
+# release the largest site the plugin reads runs, with the same locked test
+# library. The 7.0 version is set once, in that leg's matrix entry.
+#
+# TIME LIMITS (#211). Every job sets `timeout-minutes`, several times its
+# slowest recorded leg, so a hung step fails in minutes rather than at GitHub's
+# six-hour default. The called jobs set their own.
 #
 # SCHEDULED RUNS (#135). The `schedule:` trigger runs on the default branch
 # only, for the full mutation pass over the files `mutate-paths` names,
@@ -170,14 +182,8 @@ defaults:
 # reads the call's result alone on a schedule, because every other job is
 # skipped by design.
 #
-# Two deliberate differences in the local run: every job is always selected
-# rather than chosen from the diff, and `mutate-ignore` names its paths. The
-# called job passes none, so it reads whichever of `app`, `src` and `tests`
-# exist, which here is `tests` alone, and every annotation in this repository
-# is under `includes/`. Locally the paths add `includes` and leave out the
-# `tests/Integration/vendor` a reused slot has. Remotely, `includes` is read
-# by `mutate-ignore-breadth`, which fails on an annotation that removes no
-# mutant or more than one per mutator it names.
+# One deliberate difference in the local run: every job is always selected
+# rather than chosen from the diff.
 #
 # LOCAL-ONLY (intentionally no job here), named in `local-ci.json` and in
 # `tests/Unit/CiParityTest.php`:
@@ -187,10 +193,6 @@ defaults:
 #     `tests/Integration` (#375), then reinstalls packages a changed
 #     `tests/Integration/patches.lock.json` patches (#348). Every job here
 #     installs cold.
-#
-# `synced-files`, `handed-back-workflow` and `download-archive` were local-only
-# until #10. The local chain stopped gating a merge with D-105, so each now runs
-# here too, where `CI` requires it. `aggregate-needs` joined both sides with #10.
 #
 # The runner also validates the remote head in a detached slot, hands the run to
 # the branch's own copy of itself when the two differ, refuses untracked
@@ -211,26 +213,23 @@ defaults:
 # `config.platform.php` is 8.4.27, the latest 8.4 patch release (#38).
 # Production runs 8.2.30, and no test runs there, so the floor is
 # guarded four ways: Rector's `withPhpVersion` and PHPStan's `phpVersion.min`
-# name 8.2, `lint-floor` parses every shipped PHP file with PHP 8.2 itself, and
-# `floor-functions` asks PHP 8.2 about each call to a function a development
-# polyfill defines, which PHPStan cannot see past when the function is newer
-# than the PHP it runs on (#399).
+# name 8.2, the called `floor-lint` parses every shipped PHP file with PHP 8.2
+# itself, and `floor-functions` asks PHP 8.2 about each call to a function a
+# development polyfill defines, which PHPStan cannot see past when the function
+# is newer than the PHP it runs on (#399).
 # The Integration suite runs from its own Composer setup in `tests/Integration`
 # on Pest 3 / PHPUnit 11, because WordPress' test bootstrap requires
 # `yoast/phpunit-polyfills`, which cannot install beside PHPUnit 13.
 
 jobs:
   load-guard:
-    name: Load guard (no vendor/ at runtime) on ${{ matrix.os }}
-    strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    name: Load guard (no vendor/ at runtime)
+    # Linux only (D-120).
+    runs-on: ubuntu-latest
+    # Several times the slowest recorded leg (see TIME LIMITS).
+    timeout-minutes: 5
     # First (cheapest) link in the cost-ordered chain: every other job runs
-    # downstream via `needs:`, so a failure here skips — and never bills for —
+    # downstream via `needs:`, so a failure here skips, and never bills for,
     # the entire rest of the pipeline.
     # Budget kill-switch (see the RUN_REMOTE_CI note in the header), and off on a
     # schedule (see SCHEDULED RUNS).
@@ -239,10 +238,10 @@ jobs:
     # stock WordPress install with no Composer artifacts (D-012). A single
     # `require __DIR__.'/vendor/autoload.php'` breaks that silently: it keeps
     # working in every development checkout, where vendor/ is always present,
-    # and raises a fatal only in production, where it never is. PR #16 verified the
-    # invariant by hand, once. Dependency-free by construction — the guard uses
-    # PHP's own tokenizer and nothing else, which is what lets it run before any
-    # `composer install` in the chain.
+    # and raises a fatal only in production, where it never is. PR #16 verified
+    # the invariant by hand, once. Dependency-free by construction: the guard
+    # uses PHP's own tokenizer and nothing else, which is what lets it run
+    # before any `composer install` in the chain.
     steps:
       - uses: actions/checkout@v7
 
@@ -256,48 +255,15 @@ jobs:
       - name: Run the no-vendor load guard
         run: php scripts/check-no-vendor-dependency.php
 
-  lint-floor:
-    name: Floor lint (php -l on PHP 8.2) on ${{ matrix.os }}
-    strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    # CI chain: runs only after the load guard passes.
-    needs: load-guard
-    # Budget kill-switch (see the RUN_REMOTE_CI note in the header).
-    if: vars.RUN_REMOTE_CI != 'false'
-    # The supported floor is PHP 8.2 and every other job runs on 8.4, so nothing
-    # else here would notice a construct 8.2 cannot parse (#375). tests/ is left
-    # out: the suites run only on the development PHP and may use its syntax.
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up PHP 8.2
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          coverage: none
-
-      # PARITY: mirrored by the lint-floor job in local-ci.json, whose `each`
-      # globs select the same tracked files.
-      - name: Lint every shipped PHP file on the floor
-        run: git ls-files -z -- '*.php' ':!:vendor/**' ':!:tests/**' ':!:node_modules/**' | xargs -0 -n1 php -l
-
   floor-functions:
-    name: Floor functions (polyfilled calls on PHP 8.2) on ${{ matrix.os }}
-    strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    # CI chain: runs only after the floor lint passes. A composer.lock that no
+    name: Floor functions (polyfilled calls on PHP 8.2)
+    # Linux only (D-120).
+    runs-on: ubuntu-latest
+    # Several times the slowest recorded leg (see TIME LIMITS).
+    timeout-minutes: 10
+    # CI chain: runs only after the load guard passes. A composer.lock that no
     # longer matches composer.json fails the called chain's `composer-validate`.
-    needs: lint-floor
+    needs: load-guard
     # Budget kill-switch (see the RUN_REMOTE_CI note in the header).
     if: vars.RUN_REMOTE_CI != 'false'
     # A function newer than PHP 8.4 that a polyfill in vendor/ defines passes
@@ -322,118 +288,18 @@ jobs:
       - name: Check shipped files for functions the floor lacks
         run: php scripts/check-floor-functions.php
 
-  glyph:
-    name: Glyph audit (no emoji in durable records) on ${{ matrix.os }}
-    strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  spell:
+    name: Spell check (cspell)
+    # Linux only (D-120).
+    runs-on: ubuntu-latest
+    # Several times the slowest recorded leg (see TIME LIMITS).
+    timeout-minutes: 10
     # CI chain: runs only after the floor-functions guard passes.
     needs: floor-functions
     # Budget kill-switch (see the RUN_REMOTE_CI note in the header).
     if: vars.RUN_REMOTE_CI != 'false'
-    # `.claude/rules/no-emoji-in-durable-records.md` bans glyphs from durable
-    # prose and ships a working audit; until #117 nothing ran it. cspell checks
-    # WORDS, not pictographs, so the spell job's silence was the whole of the
-    # gate's opinion on a glyph and a PR adding one passed green.
-    #
-    # Placed ahead of spell rather than beside it: this needs no `npm ci`, only
-    # Node itself, so cost-ordering puts it on the cheaper side of the install.
-    #
-    # The script reads its expression AND its scope out of the rule instead of
-    # restating either, and asserts both control arms before it reports — an
-    # audit that cannot match and an audit over clean prose produce identical
-    # empty output, so a job claiming "no glyphs" without proving it can find
-    # one is worse than no job at all.
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Node 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
-      # No `npm ci`: every import in the script resolves to a node: builtin.
-      # PARITY: mirrored by the glyph job in local-ci.json.
-      - name: Run the glyph audit
-        run: node scripts/check-no-glyphs.mjs
-
-  handed-back-workflow:
-    name: Handed-back workflow (matches its template) on ${{ matrix.os }}
-    strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    # CI chain: runs only after the glyph audit passes.
-    needs: glyph
-    # Budget kill-switch (see the RUN_REMOTE_CI note in the header).
-    if: vars.RUN_REMOTE_CI != 'false'
-    # `.github/workflows/clear-handed-back.yml` is copied from the
-    # handed-back-label skill's template; this fails when the copy differs or is
-    # missing (UAMS-Web/uams-claude-skills#57).
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Node 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
-      # No `npm ci`: every import in the script resolves to a node: builtin.
-      # PARITY: mirrored by the handed-back-workflow job in local-ci.json.
-      - name: Check the handed-back workflow against its template
-        run: node .claude/skills/handed-back-label/scripts/check-handed-back-workflow.mjs
-
-  download-archive:
-    name: Download archive (only what the plugin runs) on ${{ matrix.os }}
-    strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    # CI chain: runs only after the handed-back workflow check passes.
-    needs: handed-back-workflow
-    # Budget kill-switch (see the RUN_REMOTE_CI note in the header).
-    if: vars.RUN_REMOTE_CI != 'false'
-    # Lists `git archive` of HEAD under the `.gitattributes` keep-list and fails
-    # naming anything the plugin does not run (#439). A public repository runs
-    # it from Actions, per `.claude/rules/keep-the-download-to-what-runs.md`.
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Node 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
-      # No `npm ci`: every import in the script resolves to a node: builtin.
-      # PARITY: mirrored by the download-archive job in local-ci.json.
-      - name: Check what the GitHub download holds
-        run: node .claude/skills/download-archive-check/check-download-archive.mjs
-
-  spell:
-    name: Spell check (cspell) on ${{ matrix.os }}
-    strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    # CI chain: runs only after the download-archive check passes.
-    needs: download-archive
-    # Budget kill-switch (see the RUN_REMOTE_CI note in the header).
-    if: vars.RUN_REMOTE_CI != 'false'
     # A blocking gate, not advisory. The dictionary is clean, and cspell was
-    # already red on `main` for two merges before #7 noticed — precisely because
+    # already red on `main` for two merges before #7 noticed, precisely because
     # it sat outside `composer ci` with nothing running it. Framework-free: Node
     # and the cspell CLI, no PHP or Composer.
     steps:
@@ -464,17 +330,18 @@ jobs:
     # cancelled run stop here, and the `spell` result keeps the chain otherwise.
     if: vars.RUN_REMOTE_CI != 'false' && !cancelled() && (github.event_name == 'schedule' || needs.spell.result == 'success')
     # PARITY: mirrored by the validate, synced-files, no-emoji, aggregate-needs,
-    # pint, rector, phpstan, mutate-ignore and changed-tests jobs in
-    # local-ci.json, one per called job that runs except `mutate`, in that order.
-    # `windows-jobs` names each of them.
+    # floor-lint, download-archive, pint, rector, phpstan, phpcs, mutate-ignore
+    # and changed-tests jobs in local-ci.json, one per called job that runs
+    # except `mutate` and `guard`, in that order. The called `guard` is mirrored
+    # by the runner's own `guard` job, which `guard.deny` in local-ci.json
+    # configures and which runs first.
     uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.29.1
     with:
-      # Linux and Windows for every called job that runs, and no macOS (D-108).
-      # From v0.17.0 `linux-only` defaults to true, which takes the extra legs
-      # from a job this list does not name (#130). The list names every called
-      # job that runs except `mutate`, whose legs are Linux only whatever the
+      # A Windows leg for `mutate-ignore` alone, and no macOS (D-120). From
+      # v0.17.0 `linux-only` defaults to true, which keeps every job this list
+      # does not name on Linux (#130). `mutate` runs on Linux whatever the
       # caller passes, and `linux-only` is left at its default.
-      windows-jobs: composer-validate synced-files no-emoji aggregate-needs pint rector phpstan mutate-ignore changed-tests
+      windows-jobs: mutate-ignore
       # Run below as this repository's own `pest` job, with MySQL and WordPress.
       pest: false
       # `composer mutate` boots WordPress, so the job stands that up first
@@ -485,6 +352,10 @@ jobs:
       # three, and each class added since because a pass over it leaves no
       # survivor (D-118; `Site` and `Plugin`, #156).
       mutate-paths: includes/Pagination.php includes/Config.php includes/Auth.php includes/Site.php includes/Plugin.php
+      # Every `@pest-mutate-ignore` annotation is under includes/ (#210). Left
+      # empty, the job read `tests` alone and found none. PARITY: the paths of
+      # the mutate-ignore job in local-ci.json.
+      mutate-ignore-paths: includes
       # The changed-tests report (#124). Only the unit suite runs without
       # WordPress; tests/Integration needs a WordPress install and a database the
       # called job cannot provide, and its files would be reported as not run.
@@ -494,16 +365,35 @@ jobs:
       # local-ci.json.
       changed-tests: true
       changed-tests-paths: tests/Unit tests/Support
+      # Parses every shipped PHP file with the supported floor, PHP 8.2, which
+      # no test runs on (#375). tests/ is left out: the suites run only on the
+      # development PHP and may use its syntax. The default command names a
+      # script this repository does not have (#210). PARITY: the floor-lint job
+      # in local-ci.json, whose `each` globs select the same tracked files.
+      floor-lint: true
+      floor-lint-php: '8.2'
+      floor-lint-command: "git ls-files -z -- '*.php' ':!:vendor/**' ':!:tests/**' ':!:node_modules/**' | xargs -0 -n1 php -l"
+      # Lists `git archive` of HEAD under the `.gitattributes` keep-list and
+      # fails naming anything the plugin does not run (#439). The default
+      # command names a path this repository does not have (#210). PARITY: the
+      # download-archive job in local-ci.json.
+      download-archive: true
+      download-archive-command: node .claude/skills/download-archive-check/check-download-archive.mjs
+      # The WordPress security sniffs, and no style sniff, which is Pint's
+      # (D-014, D-122). The default command, `composer test:phpcs`, reads
+      # `phpcs.xml.dist`. PARITY: the phpcs job in local-ci.json.
+      phpcs: true
+      # Fails when a tracked file looks like a secret or a data export (D-122),
+      # with the chain's built-in patterns. PARITY: `guard.deny` in
+      # local-ci.json, the same patterns.
+      guard: true
 
   mutate-ignore-breadth:
-    name: Mutation annotation breadth on ${{ matrix.os }}
-    strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    name: Mutation annotation breadth
+    # Linux only (D-120).
+    runs-on: ubuntu-latest
+    # Several times the slowest recorded leg (see TIME LIMITS).
+    timeout-minutes: 10
     # CI chain: runs only after the called chain passes.
     needs: checks
     # Budget kill-switch (see the RUN_REMOTE_CI note in the header), and off on a
@@ -547,16 +437,30 @@ jobs:
         run: php .claude/skills/pest-testing/scripts/check-mutate-ignore-breadth.php includes tests/Unit tests/Support tests/Integration/Feature tests/Integration/Mutate tests/Integration/bootstrap.php tests/Integration/Pest.php tests/Integration/wp-tests-config.php
 
   pest:
-    name: Pest (Unit + Integration) on ${{ matrix.os }}
+    name: Pest (Unit + Integration) on ${{ matrix.os }}, WordPress ${{ matrix.wordpress }}
     strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
+      # Not fail-fast, so a failure on one leg still reports the others, and
+      # `needs:` waits for every leg.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          # The version wp-phpunit pins, the 6.8 floor, on both operating
+          # systems (D-120).
+          - os: ubuntu-latest
+            wordpress: locked
+          - os: windows-latest
+            wordpress: locked
+          # The 7.0 release uamshealth.com runs, with the same locked test
+          # library (#213, D-123). Linux alone: the difference under test is
+          # WordPress, not the platform. Move it when that site moves to a
+          # newer release.
+          - os: ubuntu-latest
+            wordpress: '7.0.7'
     runs-on: ${{ matrix.os }}
-    # CI chain: runs LAST — the only job needing a database and a WordPress
-    # tree, so everything cheaper gates it.
+    # Several times the slowest recorded leg (see TIME LIMITS).
+    timeout-minutes: 30
+    # CI chain: the only job needing a database and a WordPress tree, so
+    # everything cheaper gates it.
     needs: mutate-ignore-breadth
     # Budget kill-switch (see the RUN_REMOTE_CI note in the header).
     if: vars.RUN_REMOTE_CI != 'false'
@@ -571,7 +475,7 @@ jobs:
         # The database is created empty and thrown away with the runner. The
         # test installer DROPS EVERY TABLE it finds, which is why
         # tests/Integration/bootstrap.php refuses to run against the working install's
-        # database — irrelevant here, load-bearing locally.
+        # database: irrelevant here, load-bearing locally.
         #
         # Linux only: a Windows runner cannot run service containers, and an
         # empty image is how a service is left out of one leg (#25). The Windows
@@ -620,20 +524,27 @@ jobs:
         run: composer install --working-dir=tests/Integration --no-interaction --no-progress --prefer-dist
 
       # `wp-phpunit` ships WordPress' test suite, not WordPress itself, and the
-      # two are released in lockstep — so the core version is READ FROM THE LOCK
-      # rather than pinned here, where it would drift the moment the package is
-      # updated. wordpress.org publishes a dot-zero release without the trailing
+      # two are released in lockstep, so the floor legs READ THE CORE VERSION
+      # FROM THE LOCK rather than pinning it here, where it would drift the
+      # moment the package is updated. The 7.0 leg names its version in the
+      # matrix. wordpress.org publishes a dot-zero release without the trailing
       # `.0` (`wordpress-6.8.tar.gz`, never `wordpress-6.8.0.tar.gz`).
-      - name: Resolve the WordPress version wp-phpunit pins
+      - name: Resolve the WordPress version this leg boots
         id: wordpress
+        env:
+          WORDPRESS: ${{ matrix.wordpress }}
         run: |
-          version=$(jq -r '.["packages-dev"][] | select(.name == "wp-phpunit/wp-phpunit") | .version' tests/Integration/composer.lock)
-          if [ -z "$version" ] || [ "$version" = "null" ]; then
+          locked=$(jq -r '.["packages-dev"][] | select(.name == "wp-phpunit/wp-phpunit") | .version' tests/Integration/composer.lock)
+          if [ -z "$locked" ] || [ "$locked" = "null" ]; then
             echo "Could not read wp-phpunit/wp-phpunit from tests/Integration/composer.lock." >&2
             exit 1
           fi
+          version="$WORDPRESS"
+          if [ "$version" = "locked" ]; then
+            version="$locked"
+          fi
           echo "slug=${version%.0}" >> "$GITHUB_OUTPUT"
-          echo "WordPress ${version%.0} (wp-phpunit $version)"
+          echo "WordPress ${version%.0} (wp-phpunit $locked)"
 
       - name: Download WordPress ${{ steps.wordpress.outputs.slug }}
         run: |
@@ -647,6 +558,21 @@ jobs:
           curl -sSfL "https://wordpress.org/wordpress-${{ steps.wordpress.outputs.slug }}.tar.gz" \
             -o "$temp/wordpress.tar.gz"
           tar -xzf "$temp/wordpress.tar.gz" -C "$temp"
+
+      # Reads `$wp_version` from the tree WP_TESTS_ABSPATH names below, the file
+      # WordPress itself reads it from when the suite boots, and fails when it
+      # is not the version this leg resolved (#213).
+      - name: Report the WordPress version the suite boots
+        env:
+          WP_TESTS_ABSPATH: ${{ runner.temp }}/wordpress
+          EXPECTED: ${{ steps.wordpress.outputs.slug }}
+        run: |
+          booted=$(php -r 'include getenv("WP_TESTS_ABSPATH") . "/wp-includes/version.php"; echo $wp_version;')
+          echo "WordPress booted by the suite: $booted"
+          if [ "${booted%.0}" != "$EXPECTED" ]; then
+            echo "::error::The suite boots WordPress $booted, not $EXPECTED"
+            exit 1
+          fi
 
       # The Linux leg's database is the service above. The action starts MySQL
       # with root and an empty password, the credentials the service provides.
@@ -684,7 +610,7 @@ jobs:
       # Only WP_TESTS_ABSPATH is set. Every other WP_TESTS_* value in
       # tests/Integration/wp-tests-config.php already defaults to what this job provides
       # (127.0.0.1, root, empty password, uamswp_migration_api_tests); ABSPATH is
-      # the one that cannot, because it is normally LOCATED — five levels up from
+      # the one that cannot, because it is normally LOCATED: five levels up from
       # tests/Integration/, which is true in a wp-content/plugins/ checkout and false here.
       - name: Run the Pest suites
         env:
@@ -694,13 +620,17 @@ jobs:
   node-test:
     name: Node tests on ${{ matrix.os }}
     strategy:
-      # Every link runs on both operating systems (#25). Not fail-fast, so a
-      # failure on one still reports the other, and `needs:` waits for both legs.
+      # Not fail-fast, so a failure on one leg still reports the other, and
+      # `needs:` waits for both legs.
       fail-fast: false
       matrix:
+        # Linux and Windows (D-120): these scripts spawn processes and build
+        # paths, which behave differently by platform.
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    # CI chain: runs last, after pest -- ported from wordpress-importer's
+    # Several times the slowest recorded leg (see TIME LIMITS).
+    timeout-minutes: 10
+    # CI chain: runs last, after pest, ported from wordpress-importer's
     # reference implementation as-is rather than re-ordered by cost, per #150.
     needs: pest
     # Budget kill-switch (see the RUN_REMOTE_CI note in the header).
@@ -723,7 +653,7 @@ jobs:
       # The glob is quoted so Node expands it rather than the shell: `node --test`
       # accepts a pattern directly since v22, and an unquoted glob would resolve
       # differently between the runner's shell and a Windows spawn. A bare
-      # directory argument does NOT work -- `node --test scripts/` fails with
+      # directory argument does NOT work: `node --test scripts/` fails with
       # "Cannot find module .../scripts", measured on v22.22.3.
       # PARITY: mirrored by the node-test job in local-ci.json.
       - name: Run the script tests
@@ -736,11 +666,7 @@ jobs:
     name: CI
     needs:
       - load-guard
-      - lint-floor
       - floor-functions
-      - glyph
-      - handed-back-workflow
-      - download-archive
       - spell
       - checks
       - mutate-ignore-breadth
@@ -751,12 +677,17 @@ jobs:
     timeout-minutes: 5
     steps:
       # `skipped` and `cancelled` fail as well as `failure`: a job that did not run proved nothing.
+      # So does an empty list, which would otherwise pass on nothing (#211).
       # A scheduled run starts the `checks` call alone (see SCHEDULED RUNS), so it reads that result alone.
       - name: Every needed job succeeded
         env:
           RESULTS: ${{ github.event_name == 'schedule' && needs.checks.result || join(needs.*.result, ' ') }}
         run: |
           echo "Needed job results: $RESULTS"
+          if [ -z "$RESULTS" ]; then
+            echo "::error::No needed job results to read"
+            exit 1
+          fi
           for result in $RESULTS; do
             if [ "$result" != "success" ]; then
               echo "::error::A needed job reported $result"
