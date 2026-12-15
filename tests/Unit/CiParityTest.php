@@ -113,7 +113,7 @@ function ciCallJob(): string
  */
 function ciCalledChainTag(): string
 {
-    return 'v0.28.2';
+    return 'v0.29.1';
 }
 
 /**
