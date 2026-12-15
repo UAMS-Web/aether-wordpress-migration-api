@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!--
+  The WordPress security sniffs, from the code-quality skill's
+  templates/phpcs.xml.dist (#212, docs/DECISIONS.md D-122). Only the security
+  sniffs are enabled: output escaping, nonce verification, input validation and
+  sanitization, safe redirects, prepared SQL. Pint has no equivalent of these.
+
+  Every formatting sniff is left out so phpcs and Pint do not fight: formatting
+  is Pint's, with the `laravel` preset (D-014). Do not add `WordPress`,
+  `WordPress-Core` or `WordPress-Extra` back, and do not run `phpcbf`.
+
+  Run with `composer test:phpcs`, which the shared chain's phpcs job runs.
+-->
+<ruleset name="aether-wordpress-migration-api WordPress security sniffs">
+    <description>WordPressCS security sniffs only; formatting belongs to Pint.</description>
+
+    <!-- What the plugin ships: the paths the .gitattributes keep-list puts back
+         into the GitHub download. scripts/ and tests/ never reach a site. -->
+    <file>aether-wordpress-migration-api.php</file>
+    <file>includes</file>
+    <file>config</file>
+    <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>node_modules/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg value="sp"/>
+
+    <!-- The whole WordPress.Security category: EscapeOutput, NonceVerification,
+         ValidatedSanitizedInput, SafeRedirect, PluginMenuSlug. -->
+    <rule ref="WordPress.Security"/>
+
+    <!-- SQL injection: `$wpdb` queries use `prepare()` with correct placeholders. -->
+    <rule ref="WordPress.DB.PreparedSQL"/>
+    <rule ref="WordPress.DB.PreparedSQLPlaceholders"/>
+
+    <!-- The lowest WordPress version the plugin supports, 6.8 (AGENTS.md); the
+         security sniffs use it to know which core functions exist. -->
+    <config name="minimum_supported_wp_version" value="6.8"/>
+</ruleset>

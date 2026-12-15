@@ -582,6 +582,7 @@ final class FormsController extends Controller
         $table = $wpdb->prefix.'nf3_forms';
 
         /** @var mixed $ids */
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table is the site prefix plus a constant name, and nothing in the query comes from a caller.
         $ids = $wpdb->get_col("SELECT id FROM {$table} ORDER BY id ASC");
 
         $found = [];

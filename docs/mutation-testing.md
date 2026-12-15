@@ -4,7 +4,7 @@ The shared [`pcov-setup`](../.claude/skills/pcov-setup/SKILL.md) skill is the pr
 
 ## `php84` is the version-pinned binary to try first
 
-When `pcov-setup`'s state check exits 2 and it says to try a version-pinned binary, try `php84 -v` first. The gate resolves `php84` for every PHP job but one by construction: the shared local CI runner prefers Herd's version-pinned binary for the `php` that [`local-ci.json`](../local-ci.json) names, `8.4`, over the default PHP. (The `lint-floor` job names `8.2` and needs no coverage driver.) So a working `php84` keeps the gate available while the default build is investigated.
+When `pcov-setup`'s state check exits 2 and it says to try a version-pinned binary, try `php84 -v` first. The gate resolves `php84` for every PHP job but one by construction: the shared local CI runner prefers Herd's version-pinned binary for the `php` that [`local-ci.json`](../local-ci.json) names, `8.4`, over the default PHP. (The `floor-lint` job names `8.2` and needs no coverage driver.) So a working `php84` keeps the gate available while the default build is investigated.
 
 ## What CI mutates
 

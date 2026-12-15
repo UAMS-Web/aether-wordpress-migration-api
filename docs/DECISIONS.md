@@ -1398,6 +1398,7 @@ Entries are append-only in spirit: superseding one means adding a new entry that
   - `scripts/ci-local.test.mjs` compared a path built from `realpathSync(tmpdir())`, which on the runner keeps the 8.3 short name `RUNNER~1`, with the long name git reports. The test now uses `realpathSync.native`, which expands it. The code under test was right.
 - **Measured**, run `40818788446` at `e2fc7ff`, started 2026-10-29T04:37Z (the evening of 2026-10-28 in Central time): the run took 11m36s from start to finish, against 284s to 302s for the three most recent Linux-only runs on `main`. Summed job time was 4.3 minutes on Linux and 10.9 minutes on Windows; the longest leg on each was `pest`, 93s on Linux and 219s on Windows. Each link waits for its slower leg, so the Windows leg sets the wall-clock.
 - **Not done here**: narrowing the Windows leg to a subset of jobs, which #25 leaves to a later decision once the timings are known, and macOS runners. `UAMS-Web/wordpress-importer#186` is the same change in the importer.
+- **Amended by D-120**: only `pest`, `node-test` and `mutate-ignore` keep a Windows leg.
 - **Ref**: #25, #8, D-101, D-105, `UAMS-Web/wordpress-importer#186`
 
 ### D-109: The development PHP pin is the latest 8.4 patch, 8.4.27
@@ -1429,6 +1430,7 @@ Entries are append-only in spirit: superseding one means adding a new entry that
 - **Consequences**: Pint checks the whole tree remotely through `composer test:pint`, where the old job checked the changed files; the local job already checked the whole tree. A called job's check is named `checks / <job name> (<runner>)`, and the called chain's `Chain result` must succeed for `CI` to pass. The required checks (`CI`, `Attribution footer`, `Closing keywords`) are unchanged. `.github/actions/setup/action.yml` is the code-quality template's setup action. The called `mutate-ignore` job passes no paths, so it reads `tests` alone here and none of the annotations, which are all under `includes/`; remotely `mutate-ignore-breadth` reads `includes`, and the local `mutate-ignore` job names it.
 - **Rejected**: provisioning MySQL and WordPress in the setup action for every called job (cost on every job, and the action cannot tell which job called it); adopting on Linux only (reverses D-108); keeping the full copy under the ticket's "most jobs stay" exit.
 - **Amended by D-118**: the call no longer passes `mutate: false`.
+- **Amended by D-121**: the plain `glyph`, `handed-back-workflow`, `lint-floor` and `download-archive` jobs are gone, and the call passes `mutate-ignore-paths: includes`. **Amended by D-120**: only the called `mutate-ignore` keeps a Windows leg.
 - **Ref**: #49, D-105, D-108, `UAMS-Web/uams-claude-skills#487`, `UAMS-Web/uams-claude-skills#492`
 
 ### D-113: The local CI runner supports a checkout outside a WordPress install
@@ -1509,3 +1511,35 @@ Entries are append-only in spirit: superseding one means adding a new entry that
 - **Measured**: on Windows 11 under Git Bash, PHP 8.4.27 with PCOV, one test file per state: mutation phases of 100.61 s, 121.24 s, 118.78 s and 127.21 s. Of the 17 mutants on the shared-secret lines, each is killed in at least one state, and none in all four.
 - **Rejected**: the four states in the pull-request chain, at about 8 minutes of mutation per pull request touching `Auth.php`; a line on #135, which records a pass that does not exist.
 - **Ref**: #147, #138, #146, #135, D-098, D-118
+
+### D-120: Only `pest`, `node-test` and `mutate-ignore` keep a Windows leg, and nothing runs on macOS
+
+- **Decided**: on 2026-12-14 by the project owner, for #209, and built in #214. In `.github/workflows/ci.yml` the plain jobs `pest` and `node-test` run on `ubuntu-latest` and `windows-latest`, and the called `mutate-ignore` does through the call's `windows-jobs` input. Every other job runs on `ubuntu-latest` alone, on pull requests and on `main` alike, and no job runs on macOS. `tests/Unit/CiParityTest.php` fails when a job gains or drops a Windows leg, or when any job names a macOS runner. This amends D-108.
+- **Why**: since the Windows legs landed on 2026-10-29, no job has failed on one operating system alone, and the only Windows-only failures on record are three on #25's own branch, in `pest` and `node-test`. Those two and `mutate-ignore` run code that behaves differently by platform; the others read the same files the same way everywhere, and the shared standard classifies them as Linux only. Each link waited for its slower leg, which was always Windows: the median passing pull-request run since 2026-12-07 took 761 s (24 runs), and narrowing is estimated, from per-job medians along the longest path, to save about 208 s. That figure is an estimate, not a measured run.
+- **No macOS leg**: the plugin is temporary and runs on Linux, so a macOS leg on `pest` and `node-test` would cover developer machines and nothing production runs, for a third database setup on runners that are fewer. The shared standard would put `pest` on all three; this repository departs from it here, deliberately.
+- **Residual**: a defect in how a tool itself runs on Windows, in a job that no longer has a Windows leg, now reaches a Windows developer first.
+- **Rejected**: every job on Windows (D-108 as it stood); these three on pull requests with every job on `main` (a matrix that depends on the event, for coverage no failure on record asked for); a macOS leg on `pest` and `node-test`.
+- **Ref**: #209, #214, #205, D-108
+
+### D-121: The shared chain's jobs replace this file's copies of them
+
+- **Decided**: on 2026-12-15, for #210. The plain jobs `glyph` and `handed-back-workflow` are removed: the called `no-emoji` sweeps the same files with the same expression, and the called `synced-files` compares `clear-handed-back.yml` with the same template through `check-workflow-copies.mjs`. The plain `lint-floor` and `download-archive` jobs are replaced by the called `floor-lint` (PHP 8.2, the same `git ls-files` selection) and `download-archive` (the same script, at the path this repository has), both off by default in the shared chain. The call passes `mutate-ignore-paths: includes`, so the called `mutate-ignore` reads the directory every annotation is in. `local-ci.json` mirrors each change and renames its `lint-floor` job to `floor-lint`. This amends D-112.
+- **Why**: two copies of one check drift, and each copy here ran on both operating systems for a check the chain already ran. D-112 kept the four as plain jobs and accepted that `mutate-ignore` read `tests` alone because the `floor-lint`, `download-archive` and `mutate-ignore-paths` inputs did not exist at `v0.4.0`; they do at the current pin.
+- **Kept**: `scripts/check-no-glyphs.mjs`, which `scripts/watch-github.mjs` imports and whose own tests in `node-test` sweep the tree.
+- **Rejected**: keeping the copies beside the called jobs (two runs of each check, and the drift D-112 set out to end).
+- **Ref**: #210, #205, D-112
+
+### D-122: The WordPress security sniffs and the tracked-file guard run on every pull request
+
+- **Decided**: on 2026-12-15, for #212. The call passes `phpcs: true` and `guard: true`. `phpcs.xml.dist` is the code-quality skill's template: the whole `WordPress.Security` category and the two prepared-SQL sniffs under `WordPress.DB`, with no formatting sniff, over the paths the download ships (`aether-wordpress-migration-api.php`, `includes/`, `config/`) and a minimum WordPress version of 6.8. `wp-coding-standards/wpcs` and `dealerdirect/phpcodesniffer-composer-installer` are development dependencies; `require` still names PHP alone. `local-ci.json` runs `composer test:phpcs` as a `phpcs` job and repeats the guard's built-in patterns in `guard.deny`, which the runner checks first and the pre-commit hook checks on every commit.
+- **Why**: the plugin prints an admin page, reads request values and queries the database directly, which is what the security sniffs check; D-014 rejects the WordPress coding style in favor of Pint and says nothing about these sniffs. The repository is public, and work on it handles captures and exports that must never be committed.
+- **The first run's findings**: eleven, in five files, each ignored on its own line with a reason. Five are lines of queries whose table is the site prefix plus a constant name and whose one value is an `int` by signature, which `prepare()` cannot take while PHPStan requires a literal-string query. Four are two request values, each flagged as read without `wp_unslash()` or sanitizing, compared with a literal or the namespace prefix and never stored or printed. The last two are the shared-secret header, flagged the same way, which WordPress slashes before the comparison, so a secret holding a quote or a backslash is refused: a defect, tracked in #216.
+- **Rejected**: the full `WordPress-Extra` standard (it fights Pint, D-014); running the sniffs over `scripts/` and `tests/`, which never reach a site.
+- **Ref**: #212, #216, #205, D-014
+
+### D-123: The `pest` job also boots WordPress 7.0
+
+- **Decided**: on 2026-12-15, for #213. The `pest` job gains a third leg, on `ubuntu-latest`, that downloads WordPress 7.0.7 and keeps the locked test library; the two floor legs still boot the release `wp-phpunit` pins (6.8.13 today). The 7.0 version is set once, in that leg's matrix entry, to the release `uamshealth.com` runs, and moves when that site moves. Each leg reads `$wp_version` from the tree the suite boots and fails when it is not the version the leg resolved.
+- **Why**: `uamshealth.com`, the largest site the plugin reads, runs 7.0.7, and no remote run booted that version; a function or behavior that changed between 6.8 and 7.0 would have broken the plugin there with every check passing. One operating system is enough, because the difference under test is WordPress, not the platform.
+- **Rejected**: the newest 7.0 patch, which no site the plugin reads runs; a Windows leg on 7.0.
+- **Ref**: #213, #205, D-120

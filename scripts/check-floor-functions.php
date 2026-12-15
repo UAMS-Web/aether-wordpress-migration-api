@@ -5,7 +5,7 @@
  * polyfill in a development `vendor/` defines it.
  *
  * The floor is held three ways (D-092): PHPStan's `phpVersion.min`, Rector's
- * `withPhpVersion`, and `lint-floor`. PHPStan reports a function added after
+ * `withPhpVersion`, and the `floor-lint` job. PHPStan reports a function added after
  * 8.2 when the PHP it runs on has the function natively, because it then knows
  * the version that added it. It does not when the function is newer than that
  * PHP and a polyfill defines it: Composer's autoload files load the polyfill
@@ -17,7 +17,7 @@
  *
  * So this runs ON the floor and asks the floor directly: it lists every
  * function a polyfill under `vendor/` or `tests/Integration/vendor/` defines,
- * finds each call to one of them in the files `lint-floor` checks, and reports
+ * finds each call to one of them in the files the `floor-lint` job checks, and reports
  * the calls whose function this PHP does not have natively. The polyfills are
  * read as text and never loaded, so `function_exists()` answers for the
  * running PHP alone.
@@ -27,7 +27,7 @@
  *     php scripts/check-floor-functions.php [--any-php] [root]
  *
  * `root` defaults to the repository root and must be a git work tree: the files
- * checked are `git ls-files` with `lint-floor`'s exclusions, and a git failure
+ * checked are `git ls-files` with the `floor-lint` job's exclusions, and a git failure
  * is reported with git's own message. The guard refuses to run on any PHP but
  * 8.2, because on a newer one every function that PHP has natively would pass.
  * `--any-php` lifts that refusal for the guard's own tests, which run on the
@@ -46,7 +46,7 @@ declare(strict_types=1);
 const FLOOR_PHP = '8.2';
 
 /**
- * Tracked PHP files, with the exclusions `lint-floor` applies.
+ * Tracked PHP files, with the exclusions the `floor-lint` job applies.
  *
  * Git runs from an argument array through `proc_open()`, so no shell sees the
  * command: no redirect and no quoting that `cmd.exe` reads differently from a

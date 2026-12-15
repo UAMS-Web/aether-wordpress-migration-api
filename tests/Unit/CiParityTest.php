@@ -104,12 +104,11 @@ function ciCallJob(): string
  * ciCalledJobs() was read from the workflow at this tag. Moving the tag in
  * ci.yml fails the call's test until this moves too, which is the point at
  * which the list below is read again against the new tag: a job the new tag
- * adds would otherwise run on Linux alone, missing from `windows-jobs`.
+ * adds would otherwise run with no local mirror.
  *
- * From v0.17.0 that holds for every job, including the four (`pest`,
- * `mutate-ignore`, `vitest`, `mutation-smoke`) that ran on every runner
- * before: `linux-only` now defaults to true, so only `windows-jobs` gives a
- * job its Windows leg (#130).
+ * From v0.17.0 `linux-only` defaults to true, so only `windows-jobs` gives a
+ * called job its Windows leg (#130), and ciWindowsJobs() names the one that
+ * keeps it (D-120).
  */
 function ciCalledChainTag(): string
 {
@@ -126,8 +125,12 @@ function ciCalledChainTag(): string
  * `windows-jobs` names, and `composer mutate` is outside the local chain. Nor
  * are `mutate-plan` and, from v0.19.0, `mutate-coverage`, which run beside it
  * on Linux alone; with `mutate-shared-coverage` left off, `mutate-coverage`
- * produces no report and runs no test (#167). The chain's optional jobs are off unless an input turns them on, and the call
- * turns on one: `changed-tests`, from v0.16.0 (#124).
+ * produces no report and runs no test (#167). The chain's optional jobs are
+ * off unless an input turns them on, and the call turns on five:
+ * `changed-tests` (#124), `floor-lint` and `download-archive` (#210), and
+ * `phpcs` and `guard` (#212). `guard` is not listed: the local runner's own
+ * `guard` job mirrors it, configured by `guard.deny` rather than by a job
+ * entry, and ciGuardPatterns() holds the two pattern lists equal.
  *
  * @return array<string, string>
  */
@@ -138,12 +141,75 @@ function ciCalledJobs(): array
         'synced-files' => 'synced-files',
         'no-emoji' => 'no-emoji',
         'aggregate-needs' => 'aggregate-needs',
+        'floor-lint' => 'floor-lint',
+        'download-archive' => 'download-archive',
         'pint' => 'pint',
         'rector' => 'rector',
         'phpstan' => 'phpstan',
+        'phpcs' => 'phpcs',
         'mutate-ignore' => 'mutate-ignore',
         'changed-tests' => 'changed-tests',
     ];
+}
+
+/**
+ * The jobs that keep a Windows leg (#209, D-120): the plain ones as a matrix on
+ * `os`, the called one through the call's `windows-jobs` input. Every other
+ * job runs on Linux alone, and none on macOS.
+ *
+ * @return array{plain: list<string>, called: list<string>}
+ */
+function ciWindowsJobs(): array
+{
+    return [
+        'plain' => ['pest', 'node-test'],
+        'called' => ['mutate-ignore'],
+    ];
+}
+
+/**
+ * The built-in patterns of the called `guard` job, read from the shared chain
+ * at ciCalledChainTag(), which `guard.deny` in local-ci.json repeats (#212).
+ *
+ * @return list<string>
+ */
+function ciGuardPatterns(): array
+{
+    return ['wp-config\\.php$', '\\.sql(\\.gz)?$', '\\.(csv|tsv|xlsx?)$', '\\.env(\\.|$)', '\\.pem$', '\\.key$'];
+}
+
+/**
+ * The local job with the given name.
+ *
+ * @return array<mixed>
+ */
+function ciLocalJob(string $name): array
+{
+    foreach (ciLocalConfig()['jobs'] as $job) {
+        if ($job['name'] === $name) {
+            return $job;
+        }
+    }
+
+    throw new RuntimeException("local-ci.json has no `{$name}` job.");
+}
+
+/**
+ * One input of the call, as written after `<name>: `, with YAML quotes removed.
+ */
+function ciCallInput(string $name): ?string
+{
+    if (preg_match('/^      '.preg_quote($name, '/').': (.+)$/m', ciChainedJobs()[ciCallJob()], $matches) !== 1) {
+        return null;
+    }
+
+    $value = trim($matches[1]);
+
+    if (preg_match('/^([\'"])(.*)\1$/', $value, $quoted) === 1) {
+        return $quoted[2];
+    }
+
+    return $value;
 }
 
 /**
@@ -521,50 +587,87 @@ it('starts the shared call and the aggregate, and no plain job, on a schedule', 
         ->and(ciWorkflowJobs()[ciAggregateJob()])->toContain("RESULTS: \${{ github.event_name == 'schedule' && needs.checks.result || join(needs.*.result, ' ') }}");
 });
 
-it('runs every chained job on both Linux and Windows', function (): void {
+it('keeps a Windows leg on pest, node-test and the called mutate-ignore alone, and macOS nowhere', function (): void {
     // `CI` needs each job by id, and a matrix job reports `success` only when
-    // every leg succeeded, so the Windows leg is required exactly as long as
-    // each job keeps it in its matrix (#25). A job that drops it, or runs on a
-    // fixed runner instead, takes Windows out of the gate with nothing failing.
-    // Fail-fast would cancel the other leg on a failure, and a cancelled leg
-    // reports nothing about its own operating system. `exclude` and `include`
-    // reshape the matrix below the `os` line, and `continue-on-error` lets a
-    // failed leg pass, so each of those takes a leg out with that line intact.
-    $missingLeg = [];
+    // every leg succeeded, so a leg is required exactly as long as the job keeps
+    // it (#25). D-120 keeps Windows on the jobs that run code which behaves
+    // differently by platform, and takes it off the rest. A job that drops its
+    // Windows leg takes Windows out of the gate with nothing failing; one that
+    // gains it costs wall-clock nobody decided to spend. Fail-fast would cancel
+    // the other leg on a failure, and `continue-on-error` lets a failed leg pass.
+    $wrong = [];
 
     foreach (ciPlainJobs() as $job => $body) {
-        $matrix = preg_match('/^        os: \[(.*)\]$/m', $body, $matches) === 1
-            ? array_map(trim(...), explode(',', $matches[1]))
-            : [];
+        $windows = \in_array($job, ciWindowsJobs()['plain'], true);
+        $hasWindowsLeg = str_contains($body, 'windows-latest');
 
-        if ($matrix !== ['ubuntu-latest', 'windows-latest']
-            || preg_match('/^    runs-on: \$\{\{ matrix\.os \}\}$/m', $body) !== 1
-            || preg_match('/^      fail-fast: false$/m', $body) !== 1
-            || preg_match('/^\s+(exclude|include|continue-on-error):/m', $body) === 1) {
-            $missingLeg[] = $job;
+        if ($windows !== $hasWindowsLeg
+            || str_contains($body, 'macos')
+            || preg_match('/^\s+continue-on-error:/m', $body) === 1
+            || ($windows && (preg_match('/^    runs-on: \$\{\{ matrix\.os \}\}$/m', $body) !== 1 || preg_match('/^      fail-fast: false$/m', $body) !== 1))
+            || (! $windows && preg_match('/^    runs-on: ubuntu-latest$/m', $body) !== 1)) {
+            $wrong[] = $job;
         }
     }
 
     expect(ciPlainJobs())->not->toBe([])
-        ->and($missingLeg)->toBe([]);
+        ->and($wrong)->toBe([])
+        ->and(ciWorkflowJobs()['node-test'] ?? '')->toMatch('/^        os: \[ubuntu-latest, windows-latest\]$/m')
+        ->and(ciCallInput('windows-jobs'))->toBe(implode(' ', ciWindowsJobs()['called']));
 });
 
-it('calls the shared chain at a release tag, on Linux and Windows, with its Pest job off and its mutation job on', function (): void {
+it('runs Pest on the locked WordPress on both operating systems, and on WordPress 7.0 on Linux', function (): void {
+    // The locked version is the 6.8 floor wp-phpunit pins; 7.0 is what the
+    // largest site the plugin reads runs (#213, D-123). Each leg names the
+    // version it boots in its matrix entry, the 7.0 version in that one place.
+    preg_match_all('/^          - os: (\S+)\n            wordpress: (\S+)$/m', ciWorkflowJobs()['pest'] ?? '', $legs, PREG_SET_ORDER);
+
+    $pairs = array_map(static fn (array $leg): array => [$leg[1], trim($leg[2], "'")], $legs);
+
+    expect($pairs)->toBe([
+        ['ubuntu-latest', 'locked'],
+        ['windows-latest', 'locked'],
+        ['ubuntu-latest', '7.0.7'],
+    ])
+        ->and(ciWorkflowJobs()['pest'] ?? '')->toContain('Report the WordPress version the suite boots');
+});
+
+it('groups runs so two pushes never share a group and a newer pull-request push cancels the older run', function (): void {
+    // A group shared by every push to main let a newer push cancel a waiting
+    // run, leaving that commit with no run of its own (#211). A scheduled run
+    // keeps a group apart from a push on the same commit.
+    expect(ciWorkflowSource())->toContain("  group: \${{ github.workflow }}-\${{ github.event_name == 'pull_request' && github.ref || github.sha }}\${{ github.event_name == 'schedule' && '-schedule' || '' }}\n")
+        ->and(ciWorkflowSource())->toContain("  cancel-in-progress: \${{ github.event_name == 'pull_request' }}\n");
+});
+
+it('fails the CI job when it has no results to read', function (): void {
+    // Without the guard an empty list of results passes on nothing (#211).
+    expect(ciWorkflowJobs()[ciAggregateJob()])->toContain("if [ -z \"\$RESULTS\" ]; then\n            echo \"::error::No needed job results to read\"\n            exit 1");
+});
+
+it('sets a time limit on every job', function (): void {
+    // Without one, a hung step runs to GitHub's six-hour default (#211). The
+    // call sets its own jobs' limits, and takes none here.
+    $unlimited = [];
+
+    foreach (ciWorkflowJobs() as $job => $body) {
+        if ($job !== ciCallJob() && preg_match('/^    timeout-minutes: [1-9]\d*$/m', $body) !== 1) {
+            $unlimited[] = $job;
+        }
+    }
+
+    expect($unlimited)->toBe([]);
+});
+
+it('calls the shared chain at a release tag, with its Pest job off and its mutation, plugin and guard jobs on', function (): void {
     // A branch reference would let a change to the shared chain reach this
     // repository without a change here. The call has no matrix of its own: its
     // `windows-jobs` input gives each named job a Linux and a Windows leg and
-    // no macOS leg, so a called job missing from it runs on Linux alone and
-    // takes Windows out of the gate with nothing failing (D-108).
-    // `all-platform-jobs` and `linux-only` would add macOS legs or remove the
-    // Windows ones. The chain's `pest` job cannot boot WordPress; its
+    // no macOS leg, and the test above holds it to the one job D-120 names.
+    // `all-platform-jobs` and `linux-only` would add macOS legs or Windows
+    // legs D-120 took away. The chain's `pest` job cannot boot WordPress; its
     // `mutate` job can, with `mutate-wordpress` (#141), and is on by default.
     $body = ciChainedJobs()[ciCallJob()];
-
-    preg_match('/^      windows-jobs: (.+)$/m', $body, $windows);
-    $windowsJobs = explode(' ', trim($windows[1] ?? ''));
-    sort($windowsJobs);
-    $calledJobs = array_keys(ciCalledJobs());
-    sort($calledJobs);
 
     // A path the job selects and `composer mutate` does not cover would be
     // scored on a changed file and left out of every full pass (D-118).
@@ -578,7 +681,41 @@ it('calls the shared chain at a release tag, on Linux and Windows, with its Pest
         ->and($mutatePaths)->toBe(ciMutatedFiles())
         ->and($body)->not->toMatch('/^      (all-platform-jobs|linux-only|encoding-guard|vitest|vite-build|mutation-smoke):/m')
         ->and($body)->toMatch('/^      changed-tests: true$/m')
-        ->and($windowsJobs)->toBe($calledJobs);
+        ->and(ciCallInput('floor-lint'))->toBe('true')
+        ->and(ciCallInput('download-archive'))->toBe('true')
+        ->and(ciCallInput('phpcs'))->toBe('true')
+        ->and(ciCallInput('guard'))->toBe('true');
+});
+
+it('runs each called job with the same command or paths as its local mirror', function (): void {
+    // The called floor-lint and download-archive default to paths this
+    // repository does not have, so the call names them (#210); mutate-ignore
+    // reads the paths the call passes, and read `tests` alone, finding none of
+    // the annotations under includes/, until the call named them. phpcs runs
+    // the default `composer test:phpcs` on both sides (#212).
+    $mutateIgnore = ciLocalJob('mutate-ignore')['run'] ?? null;
+    $floorLint = ciLocalJob('floor-lint');
+
+    expect(ciCallInput('mutate-ignore-paths'))->toBe('includes')
+        ->and($mutateIgnore)->toBe('php .claude/skills/pest-testing/scripts/check-mutate-ignore.php '.ciCallInput('mutate-ignore-paths'))
+        ->and(ciCallInput('download-archive-command'))->toBe(ciLocalJob('download-archive')['run'] ?? null)
+        ->and(ciCallInput('phpcs-command'))->toBeNull()
+        ->and(ciLocalJob('phpcs')['run'] ?? null)->toBe('composer test:phpcs')
+        ->and(ciCallInput('floor-lint-php'))->toBe('8.2')
+        ->and($floorLint['php'] ?? null)->toBe('8.2')
+        ->and(ciCallInput('floor-lint-command'))->toBe("git ls-files -z -- '*.php' ':!:vendor/**' ':!:tests/**' ':!:node_modules/**' | xargs -0 -n1 php -l")
+        ->and($floorLint['run'] ?? null)->toBe('php -l')
+        ->and($floorLint['each'] ?? null)->toBe(['**/*.php', '!vendor/**', '!tests/**', '!node_modules/**']);
+});
+
+it('guards the same file names locally as the called guard job', function (): void {
+    // The runner's `guard` job and the pre-commit hook read `guard.deny`; the
+    // called job reads its built-in patterns. A pattern on one side only is a
+    // file one side refuses and the other lets through (#212).
+    $guard = ciLocalConfig()['config']['guard'] ?? null;
+
+    expect(\is_array($guard) ? ($guard['deny'] ?? null) : null)->toBe(ciGuardPatterns())
+        ->and(ciCallInput('guard-patterns'))->toBeNull();
 });
 
 it('compares changed tests in the same directories on both sides', function (): void {
@@ -702,27 +839,6 @@ it('pins the same PHP version on both sides', function (): void {
         // The development PHP: Pest 5 requires 8.4, and `config.platform.php`
         // names the latest 8.4 patch, 8.4.27 (#375, #38).
         ->and(ciWorkflowSource())->toContain("php-version: '8.4'");
-});
-
-it('lints every shipped file on the PHP 8.2 floor on both sides', function (): void {
-    // No test runs on the floor, so this job and `floor-functions` are the only
-    // things that execute PHP 8.2 at all (#375). A floor job that quietly ran on
-    // 8.4 would pass every construct the floor cannot parse.
-    $lint = null;
-
-    foreach (ciLocalConfig()['jobs'] as $job) {
-        if ($job['name'] === 'lint-floor') {
-            $lint = $job;
-        }
-    }
-
-    $workflow = ciWorkflowJobs()['lint-floor'] ?? '';
-
-    expect($lint)->toBeArray()
-        ->and(\is_array($lint) ? ($lint['php'] ?? null) : null)->toBe('8.2')
-        ->and(\is_array($lint) ? ($lint['run'] ?? null) : null)->toBe('php -l')
-        ->and($workflow)->toContain("php-version: '8.2'")
-        ->and($workflow)->toContain('php -l');
 });
 
 it('checks shipped calls against the PHP 8.2 floor on both sides', function (): void {

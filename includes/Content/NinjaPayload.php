@@ -137,6 +137,7 @@ final class NinjaPayload
         $metaTable = $wpdb->prefix.($table === 'nf3_fields' ? 'nf3_field_meta' : 'nf3_action_meta');
 
         /** @var mixed $ids */
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- both tables are the site prefix plus a constant name and `$formId` is an `int` by signature, so nothing a request sends reaches the query; see the comment above.
         $ids = $wpdb->get_col(
             "SELECT c.id FROM {$name} c
              LEFT JOIN {$metaTable} m ON m.parent_id = c.id AND m.`key` = 'order'
@@ -144,6 +145,7 @@ final class NinjaPayload
              GROUP BY c.id
              ORDER BY CAST(COALESCE(MIN(m.`value`), '999999') AS UNSIGNED) ASC, c.id ASC"
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         $records = [];
 

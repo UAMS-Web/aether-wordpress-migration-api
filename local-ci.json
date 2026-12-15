@@ -1,5 +1,5 @@
 {
-  "_note": "The shared local CI runner's job list for this repository (#366). Every job but changed-tests is always selected, as the private runner it replaces ran every job on every run, and chain stops at the first failure, as ci.yml's needs: chain does. tests/Unit/CiParityTest.php holds the job order against ci.yml. ci.yml's last job, `ci`, has no counterpart here: it aggregates the remote jobs into the `CI` check the ruleset requires, and this run does not gate a merge (D-105). ci.yml's checks job calls the shared chain, whose jobs run here one by one, from validate to changed-tests (#49, #124). The chain's mutate job has no counterpart here: it runs `composer mutate` on whichever of the files ci.yml's mutate-paths names a pull request or a push changes, and on all of them weekly, on Linux (#135, #141, #156, D-118); from the shared chain's v0.20.0 it also fails when that run leaves the checkout dirty (#167). ci.yml runs each job on ubuntu-latest and windows-latest (#25), the called jobs through the call's windows-jobs list, which from the shared chain's v0.17.0 is the only thing giving a called job its Windows leg (#130); this runs each job once, on the host's own operating system. ci.yml's weekly schedule (#135) starts the called chain alone; it has no counterpart here, where no run is scheduled.",
+  "_note": "The shared local CI runner's job list for this repository (#366). Every job but changed-tests is always selected, as the private runner it replaces ran every job on every run, and chain stops at the first failure, as ci.yml's needs: chain does. tests/Unit/CiParityTest.php holds the job order against ci.yml. ci.yml's last job, `ci`, has no counterpart here: it aggregates the remote jobs into the `CI` check the ruleset requires, and this run does not gate a merge (D-105). ci.yml's checks job calls the shared chain, whose jobs run here one by one, from validate to changed-tests (#49, #124, #210, #212); its guard job is mirrored by `guard.deny`, which the runner checks first on every run and the pre-commit hook checks on every commit. The chain's mutate job has no counterpart here: it runs `composer mutate` on whichever of the files ci.yml's mutate-paths names a pull request or a push changes, and on all of them weekly, on Linux (#135, #141, #156, D-118); from the shared chain's v0.20.0 it also fails when that run leaves the checkout dirty (#167). ci.yml runs pest, node-test and the called mutate-ignore on ubuntu-latest and windows-latest, every other job on ubuntu-latest alone, and pest a third time against WordPress 7.0 (D-120, D-123); this runs each job once, on the host's own operating system, against the WordPress install it boots. ci.yml's weekly schedule (#135) starts the called chain alone; it has no counterpart here, where no run is scheduled.",
   "_prepare": "patches is off: prepare runs before any job, so it would reinstall the slot's old package versions against the commit's patches. The dependencies job installs first and re-syncs patches second, as the private runner did.",
   "base": "main",
   "php": "8.4",
@@ -7,6 +7,10 @@
   "prepare": {
     "residue": ["includes", "config", "scripts", "tests"],
     "patches": false
+  },
+  "_guard": "The patterns of the shared chain's guard job, which ci.yml switches on (#212, D-122). The runner matches them case-insensitively and the remote job case-sensitively, so the local check is the stricter of the two.",
+  "guard": {
+    "deny": ["wp-config\\.php$", "\\.sql(\\.gz)?$", "\\.(csv|tsv|xlsx?)$", "\\.env(\\.|$)", "\\.pem$", "\\.key$"]
   },
   "jobs": [
     {
@@ -23,39 +27,11 @@
       "always": true
     },
     {
-      "name": "lint-floor",
-      "_note": "Parses every shipped PHP file with the supported floor, PHP 8.2, which no test runs on (#375). tests/ is left out: the suites run only on the development PHP and may use its syntax.",
-      "run": "php -l",
-      "php": "8.2",
-      "each": ["**/*.php", "!vendor/**", "!tests/**", "!node_modules/**"],
-      "always": true
-    },
-    {
       "name": "floor-functions",
       "_note": "Asks PHP 8.2 about each call in a shipped file to a function a development polyfill defines; PHPStan cannot see past a polyfill for a function newer than the PHP it runs on (#399). Reads the polyfills the dependencies job installed.",
       "run": "php scripts/check-floor-functions.php",
       "php": "8.2",
       "always": true
-    },
-    {
-      "name": "glyph",
-      "run": "node scripts/check-no-glyphs.mjs",
-      "always": true,
-      "requires": ["bin:node"]
-    },
-    {
-      "name": "handed-back-workflow",
-      "_note": "Fails when .github/workflows/clear-handed-back.yml differs from the shared template or is missing. ci.yml runs it too, since #10.",
-      "run": "node .claude/skills/handed-back-label/scripts/check-handed-back-workflow.mjs",
-      "always": true,
-      "requires": ["bin:node"]
-    },
-    {
-      "name": "download-archive",
-      "_note": "Lists `git archive` of HEAD under the working tree's .gitattributes and fails naming anything the plugin does not run (#439). Always, because a new top-level path anywhere can break it. ci.yml runs it too, since #10.",
-      "run": "node .claude/skills/download-archive-check/check-download-archive.mjs",
-      "always": true,
-      "requires": ["bin:node", "bin:git"]
     },
     {
       "name": "spell",
@@ -73,14 +49,14 @@
     },
     {
       "name": "synced-files",
-      "_note": "A hand edit to a file the shared sync manages fails the run. Run remotely by the called chain's synced-files job (#49).",
+      "_note": "A hand edit to a file the shared sync manages fails the run, and so does a workflow copy that differs from its template, .github/workflows/clear-handed-back.yml among them, which the retired handed-back-workflow job also checked (#210). Run remotely by the called chain's synced-files job (#49).",
       "run": "node .claude/skills/synced-files/scripts/check-synced-files.mjs && node .claude/skills/synced-files/scripts/check-workflow-copies.mjs",
       "always": true,
       "requires": ["bin:node"]
     },
     {
       "name": "no-emoji",
-      "_note": "The shared sweep for the no-emoji rule, which the called chain's no-emoji job runs (#49). The glyph job runs this repository's own script for the same rule.",
+      "_note": "The shared sweep for the no-emoji rule, which the called chain's no-emoji job runs (#49). The glyph job that ran this repository's own script for the same rule was retired by #210; scripts/check-no-glyphs.mjs stays for scripts/watch-github.mjs and its own tests.",
       "run": "node .claude/skills/writing-comments/scripts/check-no-emoji.mjs",
       "always": true,
       "requires": ["bin:node"]
@@ -91,6 +67,21 @@
       "run": "node .claude/skills/code-quality/scripts/check-aggregate-needs.mjs",
       "always": true,
       "requires": ["bin:node"]
+    },
+    {
+      "name": "floor-lint",
+      "_note": "Parses every shipped PHP file with the supported floor, PHP 8.2, which no test runs on (#375). tests/ is left out: the suites run only on the development PHP and may use its syntax. Run remotely by the called chain's floor-lint job, whose floor-lint-command selects the same tracked files (#210).",
+      "run": "php -l",
+      "php": "8.2",
+      "each": ["**/*.php", "!vendor/**", "!tests/**", "!node_modules/**"],
+      "always": true
+    },
+    {
+      "name": "download-archive",
+      "_note": "Lists `git archive` of HEAD under the working tree's .gitattributes and fails naming anything the plugin does not run (#439). Always, because a new top-level path anywhere can break it. Run remotely by the called chain's download-archive job (#210).",
+      "run": "node .claude/skills/download-archive-check/check-download-archive.mjs",
+      "always": true,
+      "requires": ["bin:node", "bin:git"]
     },
     {
       "name": "pint",
@@ -111,9 +102,16 @@
       "always": true
     },
     {
+      "name": "phpcs",
+      "_note": "The WordPress security sniffs in phpcs.xml.dist, and no style sniff, which is Pint's (D-014). Run remotely by the called chain's phpcs job, whose default command is this one (#212, D-122).",
+      "run": "composer test:phpcs",
+      "always": true,
+      "requires": ["bin:composer"]
+    },
+    {
       "name": "mutate-ignore",
-      "_note": "Fails naming a bare or inert @pest-mutate-ignore annotation; the called chain's mutate-ignore job runs it remotely (#49), and runs whenever the chain's mutate job is on (#141). The paths are named for two reasons: the called job passes none, so it reads `tests` alone here while every annotation in this repository is under includes/, which mutate-ignore-breadth reads remotely; and the default `tests` walks into tests/Integration/vendor, which a reused slot has and a cold checkout does not, and whose pest-plugin-mutate carries markers of its own. No vendor requirement, for the reason the spell job gives.",
-      "run": "php .claude/skills/pest-testing/scripts/check-mutate-ignore.php includes tests/Unit tests/Support tests/Integration/Feature tests/Integration/Mutate",
+      "_note": "Fails naming a bare or inert @pest-mutate-ignore annotation; the called chain's mutate-ignore job runs it remotely (#49), and runs whenever the chain's mutate job is on (#141). Every annotation in this repository is under includes/, which ci.yml's mutate-ignore-paths names too (#210); naming it also keeps the script out of tests/Integration/vendor, which a reused slot has and whose pest-plugin-mutate carries markers of its own. No vendor requirement, for the reason the spell job gives.",
+      "run": "php .claude/skills/pest-testing/scripts/check-mutate-ignore.php includes",
       "always": true
     },
     {

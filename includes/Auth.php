@@ -262,6 +262,7 @@ final class Auth
             }
         }
 
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the only caller tests this against the namespace prefix, which holds no character WordPress slashes, and it is never stored or printed.
         $pathInfo = $_SERVER['PATH_INFO'] ?? null;
 
         // Equivalent for EmptyStringToNotEmpty (#295): the mutant answers `''`
@@ -310,6 +311,7 @@ final class Auth
             return $result;
         }
 
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared with hash_equals() and never stored or printed. The missing wp_unslash() refuses a secret holding a quote or backslash, tracked in #216.
         $presented = $_SERVER['HTTP_'.strtoupper(str_replace('-', '_', self::SECRET_HEADER))] ?? null;
 
         // Equivalent for EmptyStringToNotEmpty (#295): an empty credential let

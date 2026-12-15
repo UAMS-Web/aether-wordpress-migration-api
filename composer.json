@@ -7,6 +7,7 @@
         "php": "^8.2"
     },
     "require-dev": {
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.2",
         "laravel/pint": "^1.13",
         "mockery/mockery": "^1.6",
         "pestphp/pest": "^5.3",
@@ -15,6 +16,7 @@
         "phpstan/phpstan-mockery": "^2.0",
         "rector/rector": "^2.5",
         "szepeviktor/phpstan-wordpress": "^2.0",
+        "wp-coding-standards/wpcs": "^3.4",
         "wp-phpunit/wp-phpunit": "~6.8.0",
         "wpackagist-plugin/advanced-custom-fields": "~6.4.0"
     },
@@ -39,7 +41,8 @@
         },
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "composer/installers": false
+            "composer/installers": false,
+            "dealerdirect/phpcodesniffer-composer-installer": true
         }
     },
     "scripts": {
@@ -86,6 +89,7 @@
         "refactor": "rector",
         "refactor:sweep": "rector --config=rector-sweep.php",
         "test:pint": "pint --test",
+        "test:phpcs": "phpcs",
         "test:refactor": "rector --dry-run",
         "test:refactor:sweep": "rector --dry-run --config=rector-sweep.php",
         "ci": [
@@ -109,6 +113,7 @@
         "stan": "Run PHPStan at level max.",
         "refactor": "Apply the gating Rector profile.",
         "refactor:sweep": "Apply every Rector rule, including judgment-call ones. Review the diff.",
+        "test:phpcs": "Run the WordPress security sniffs in phpcs.xml.dist. No style sniff runs: formatting is Pint's. See docs/DECISIONS.md D-122.",
         "test:refactor": "Preview the gating Rector profile.",
         "test:refactor:sweep": "Preview the sweep Rector profile.",
         "ci": "Run the full validation chain: PHPStan, Pint, Pest."
