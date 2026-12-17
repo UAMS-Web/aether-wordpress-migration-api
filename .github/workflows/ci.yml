@@ -335,7 +335,7 @@ jobs:
     # except `mutate` and `guard`, in that order. The called `guard` is mirrored
     # by the runner's own `guard` job, which `guard.deny` in local-ci.json
     # configures and which runs first.
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.29.1
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.30.1
     with:
       # A Windows leg for `mutate-ignore` alone, and no macOS (D-120). From
       # v0.17.0 `linux-only` defaults to true, which keeps every job this list
