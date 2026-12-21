@@ -29,7 +29,7 @@ Values are returned raw: as stored, un-resolved and un-composed. Nothing is rend
 | `kind` | When | `post` |
 | --- | --- | --- |
 | `post` | The ID is a post of any type, revisions aside. | `{id, type}` of that post. |
-| `revision` | The ID is a revision or an autosave. | `{id, type}` of the post it belongs to, or `null` when that post no longer exists. |
+| `revision` | The ID is a revision or an autosave. | `{id, type}` of the post it belongs to, or `null` when the revision names no post, the post no longer exists, or the row it names is itself a revision. |
 | `missing` | No row has that ID on the site being read. | `null` |
 
 Nothing from a revision is served beyond its ID: not its title, content, status or dates.

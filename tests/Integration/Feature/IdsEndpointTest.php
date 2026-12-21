@@ -108,6 +108,68 @@ it('answers a revision with no parent as a revision with no post', function (): 
     expect(idsGet($orphan)->get_data())->toBe(['id' => $orphan, 'kind' => 'revision', 'post' => null]);
 });
 
+it('names no post for a revision whose parent is itself a revision', function (): void {
+    ['revision' => $revision] = makeRevisedPost('page');
+
+    // WordPress never stores this; only a hand-made row can name a revision as
+    // its parent, and answering with it would hand back another revision id.
+    $nested = wp_insert_post([
+        'post_type' => 'revision',
+        'post_status' => 'inherit',
+        'post_parent' => $revision,
+        'post_title' => 'Revision of a revision',
+    ]);
+
+    assert($nested > 0, 'the nested revision row was not created');
+
+    expect(idsGet($nested)->get_data())->toBe(['id' => $nested, 'kind' => 'revision', 'post' => null]);
+});
+
+it('never answers with the global post', function (): void {
+    /*
+     * `get_post(0)` returns `$GLOBALS['post']`. With a global set, an id of 0
+     * and a revision naming no parent must still name no post.
+     */
+    $global = makePost();
+    $orphan = wp_insert_post(['post_type' => 'revision', 'post_status' => 'inherit', 'post_parent' => 0]);
+
+    assert($orphan > 0, 'the orphaned revision row was not created');
+
+    $GLOBALS['post'] = get_post($global);
+
+    try {
+        expect(get_post(0))->toBeInstanceOf(WP_Post::class)
+            ->and(idsGet(0)->get_data())->toBe(['id' => 0, 'kind' => 'missing', 'post' => null])
+            ->and(idsGet($orphan)->get_data())->toBe(['id' => $orphan, 'kind' => 'revision', 'post' => null]);
+    } finally {
+        unset($GLOBALS['post']);
+    }
+});
+
+it('answers for the id in the path, not a query parameter of the same name', function (): void {
+    ['post' => $post, 'revision' => $revision] = makeRevisedPost('page');
+    $other = makePost();
+
+    $request = new WP_REST_Request('GET', '/uamswp-migration/v1/ids/'.$revision);
+    $request->set_query_params(['id' => (string) $other]);
+
+    expect(rest_do_request($request)->get_data())->toBe([
+        'id' => $revision,
+        'kind' => 'revision',
+        'post' => ['id' => $post, 'type' => 'page'],
+    ]);
+});
+
+it('answers for a post type this deployment does not serve', function (): void {
+    $cache = makePost(['post_type' => 'oembed_cache']);
+
+    expect(idsGet($cache)->get_data())->toBe([
+        'id' => $cache,
+        'kind' => 'post',
+        'post' => ['id' => $cache, 'type' => 'oembed_cache'],
+    ]);
+});
+
 it('carries nothing from the revision beyond its id', function (): void {
     ['revision' => $revision] = makeRevisedPost('page');
 

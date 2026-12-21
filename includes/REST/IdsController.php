@@ -55,7 +55,14 @@ final class IdsController extends Controller
      */
     public function show(WP_REST_Request $request): WP_REST_Response
     {
-        $id = self::intParam($request, 'id');
+        /*
+         * The path's id, not `$request['id']`: a request reads its query
+         * string before its URL parameters, so `/ids/9876?id=1234` would
+         * otherwise answer for 1234. `get_post(0)` falls back to the global
+         * post, so an id of 0 is never passed to it.
+         */
+        $urlId = $request->get_url_params()['id'] ?? null;
+        $id = is_numeric($urlId) ? (int) $urlId : 0;
         $row = $id > 0 ? get_post($id) : null;
 
         if (! $row instanceof WP_Post) {
@@ -67,14 +74,18 @@ final class IdsController extends Controller
         }
 
         /*
-         * A revision whose parent row is gone, or that names no parent, is
-         * still a revision: `kind` says so and `post` is `null`, so the caller
-         * can tell it from an id with no row at all.
+         * A revision whose parent row is gone, that names no parent, or whose
+         * parent is itself a revision is still a revision: `kind` says so and
+         * `post` is `null`, so the caller can tell it from an id with no row
+         * at all. WordPress never stores a revision of a revision (the type
+         * does not support revisions), so the last case is a hand-made row,
+         * and naming it as "the post" would hand back another revision id.
          */
         $parentId = (int) $row->post_parent;
         $parent = $parentId > 0 ? get_post($parentId) : null;
+        $owner = $parent instanceof WP_Post && $parent->post_type !== self::REVISION_TYPE ? $parent : null;
 
-        return self::answer($id, 'revision', $parent instanceof WP_Post ? $parent : null);
+        return self::answer($id, 'revision', $owner);
     }
 
     /**
