@@ -29,6 +29,7 @@ The fields of each record are on [Response shapes](Response-shapes.md); the erro
 | `/posts/<type>/<id>` | no | One post record. |
 | `/terms/<taxonomy>` | yes | Term records of an exposed taxonomy registered for the site whose URL was called, empty terms included, lowest ID first. |
 | `/terms/<taxonomy>/<id>` | no | One term record. |
+| `/ids/<id>` | no | What the ID is: a post, a revision, or no row, and the ID and type of the post it is or belongs to ([Response shapes](Response-shapes.md#id-lookup)). Any post type, served or not. Answers `200` in all three cases. |
 
 `/posts/<type>` also takes:
 

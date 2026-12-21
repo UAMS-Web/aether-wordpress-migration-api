@@ -393,7 +393,7 @@ describe('Plugin', function (): void {
         expect($asked)->toBe(1)
             ->and($routes)->toContain('/uamswp-migration/v1/');
 
-        foreach (['authors', 'sites', 'forms/gravity', 'options', 'posts/', 'redirects/', 'terms/'] as $path) {
+        foreach (['authors', 'sites', 'forms/gravity', 'ids/', 'options', 'posts/', 'redirects/', 'terms/'] as $path) {
             expect($served('/uamswp-migration/v1/'.$path))->toBeTrue($path);
         }
     });

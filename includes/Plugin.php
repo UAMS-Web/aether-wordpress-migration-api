@@ -13,6 +13,7 @@ use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\AuthorsController;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\Controller;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\DiscoveryController;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\FormsController;
+use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\IdsController;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\IndexController;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\OptionsController;
 use UAMSWeb\Aether\WordPressImporter\MigrationApi\REST\PostsController;
@@ -198,6 +199,7 @@ final class Plugin
             new AuthorsController,
             new DiscoveryController,
             new FormsController,
+            new IdsController,
             new IndexController,
             new OptionsController,
             new PostsController,
