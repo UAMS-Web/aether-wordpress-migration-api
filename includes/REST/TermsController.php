@@ -134,7 +134,7 @@ final class TermsController extends Controller
             return $taxonomy;
         }
 
-        $term = get_term(self::intParam($request, 'id'), $taxonomy);
+        $term = get_term(self::pathInt($request, 'id'), $taxonomy);
 
         /*
          * The taxonomy has to match the route as well as the id existing, for
@@ -177,7 +177,7 @@ final class TermsController extends Controller
      */
     private static function resolveTaxonomy(WP_REST_Request $request): string|WP_Error
     {
-        $taxonomy = self::stringParam($request, 'taxonomy');
+        $taxonomy = self::pathString($request, 'taxonomy');
 
         // The CONFIGURED list, for the reason `PostsController` gives:
         // `Config::allowsTaxonomy()` folds registration into the same answer and

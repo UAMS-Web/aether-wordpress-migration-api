@@ -56,13 +56,10 @@ final class IdsController extends Controller
     public function show(WP_REST_Request $request): WP_REST_Response
     {
         /*
-         * The path's id, not `$request['id']`: a request reads its query
-         * string before its URL parameters, so `/ids/9876?id=1234` would
-         * otherwise answer for 1234. `get_post(0)` falls back to the global
-         * post, so an id of 0 is never passed to it.
+         * The path's id (#231). `get_post(0)` falls back to the global post,
+         * so an id of 0 is never passed to it.
          */
-        $urlId = $request->get_url_params()['id'] ?? null;
-        $id = is_numeric($urlId) ? (int) $urlId : 0;
+        $id = self::pathInt($request, 'id');
         $row = $id > 0 ? get_post($id) : null;
 
         if (! $row instanceof WP_Post) {
