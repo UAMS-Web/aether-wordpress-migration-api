@@ -86,24 +86,46 @@ abstract class Controller
      */
 
     /**
-     * A route parameter as a string.
+     * A path parameter as a string: the `<type>` or `<taxonomy>` in the route.
      *
-     * The route regex already constrains both of them, but a request object
-     * hands back `mixed` and the analyzer is right not to take the pattern's
-     * word for it. An unusable value becomes the empty string, which fails
-     * every check downstream rather than being coerced into a plausible one.
+     * Read from the URL parameters alone. `$request[$key]` reads the query
+     * string first, so `/posts/page/4?type=post` would otherwise serve a
+     * `post` through the `page` route (#231). The route regex already
+     * constrains the value, but a request object hands back `mixed` and the
+     * analyzer is right not to take the pattern's word for it. An unusable
+     * value becomes the empty string, which fails every check downstream
+     * rather than being coerced into a plausible one.
      *
      * @param  WP_REST_Request<array<string, mixed>>  $request  Incoming request.
      */
-    protected static function stringParam(WP_REST_Request $request, string $key): string
+    protected static function pathString(WP_REST_Request $request, string $key): string
     {
-        $value = $request[$key];
+        $value = $request->get_url_params()[$key] ?? null;
 
         return \is_string($value) ? $value : '';
     }
 
     /**
-     * A route parameter as an integer.
+     * A path parameter as an integer: the `<id>` in the route.
+     *
+     * From the URL parameters alone, for the reason `pathString()` gives:
+     * `/posts/page/4?id=5` would otherwise serve record 5 (#231).
+     *
+     * @param  WP_REST_Request<array<string, mixed>>  $request  Incoming request.
+     */
+    protected static function pathInt(WP_REST_Request $request, string $key): int
+    {
+        $value = $request->get_url_params()[$key] ?? null;
+
+        return is_numeric($value) ? (int) $value : 0;
+    }
+
+    /**
+     * A query parameter as an integer, such as `site`.
+     *
+     * Reads `$request[$key]`, which takes the query string before the URL
+     * parameters, so it is never used for a parameter in the route's path:
+     * that is `pathInt()`.
      *
      * @param  WP_REST_Request<array<string, mixed>>  $request  Incoming request.
      */
