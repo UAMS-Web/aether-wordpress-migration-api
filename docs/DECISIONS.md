@@ -1543,3 +1543,10 @@ Entries are append-only in spirit: superseding one means adding a new entry that
 - **Why**: `uamshealth.com`, the largest site the plugin reads, runs 7.0.7, and no remote run booted that version; a function or behavior that changed between 6.8 and 7.0 would have broken the plugin there with every check passing. One operating system is enough, because the difference under test is WordPress, not the platform.
 - **Rejected**: the newest 7.0 patch, which no site the plugin reads runs; a Windows leg on 7.0.
 - **Ref**: #213, #205, D-120
+
+### D-124: `/ids/<id>` answers every id with a `200` and a `kind`
+
+- **Decided**: on 2026-12-21, for #229. `GET /ids/<id>` returns `{id, kind, post}`. `kind` is `post`, `revision` or `missing`. `post` is `{id, type}` of the post the id is or belongs to, and `null` for `missing` or for a revision whose parent row is gone. One id per request, read through `get_post()`; nothing else about a revision is served.
+- **Why**: settings on the source sites name posts by revision id, and the importer finds an entry only by post id, so it needs the parent. An id with no row is a `200` because a `404` is also what a deployment without this route returns (`rest_no_route`), and a caller reading the status alone would take "plugin too old" for "id deleted". A revision with no parent is kept apart from `missing` because the row exists.
+- **Rejected**: a `404` for a missing id, as `/posts/<type>/<id>` gives; a batch form taking a list of ids, which no caller needs yet; serving the revision's status or title.
+- **Ref**: #229, `UAMS-Web/aether-wordpress-importer#1068`
