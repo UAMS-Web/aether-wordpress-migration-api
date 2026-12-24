@@ -171,6 +171,12 @@ final class IndexController extends Controller
                             'params' => ['page', 'per_page'],
                         ],
                     ],
+                    'ids' => [
+                        // Whether an id is a post, a revision or neither, and
+                        // the post it belongs to (#229).
+                        'single' => '/ids/<id>',
+                        'params' => [],
+                    ],
                     'options' => [
                         'collection' => '/options',
                         'params' => [],

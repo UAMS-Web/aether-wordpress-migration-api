@@ -357,3 +357,13 @@ it('orders fields by `value`, so a legacy row with no `meta_value` still sorts',
     // is the invariant the whole fix exists to hold.
     expect($orders)->toBe(['1', '2']);
 });
+
+it('serves the form id in the path, not a query parameter named id', function (): void {
+    // #231: the query string is read before the path.
+    $path = makeNinjaForm(['title' => 'Path form']);
+    $query = makeNinjaForm(['title' => 'Query form']);
+
+    $data = ninjaGet('/forms/ninja/'.$path, ['id' => $query])->get_data();
+
+    expect(is_array($data) ? $data['id'] ?? null : null)->toBe($path);
+});
