@@ -334,3 +334,23 @@ it('separates a stored value from one the field definition supplied', function (
 
     acf_remove_local_field_group('group_default_probe');
 });
+
+it('serves the id and taxonomy in the path, not query parameters of the same names', function (): void {
+    // #231: the query string is read before the path, so before the fix each
+    // of these answered for the query's value.
+    $path = makeTerm(['taxonomy' => 'category']);
+    $query = makeTerm(['taxonomy' => 'category']);
+    $tag = makeTerm(['taxonomy' => 'post_tag']);
+
+    $byId = termsRecord(termsGet('/terms/category/'.$path, ['id' => $query])->get_data());
+    $single = termsGet('/terms/post_tag/'.$path, ['taxonomy' => 'category']);
+    $collection = array_map(
+        static fn (mixed $record): mixed => termsRecord($record)['id'] ?? null,
+        termsList('/terms/post_tag', ['taxonomy' => 'category', 'per_page' => 200])
+    );
+
+    expect($byId['id'] ?? null)->toBe($path)
+        ->and($single->get_status())->toBe(404)
+        ->and($collection)->toContain($tag)
+        ->and($collection)->not->toContain($path);
+});

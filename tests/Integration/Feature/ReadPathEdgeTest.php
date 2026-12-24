@@ -70,10 +70,22 @@ function readPathIds(WP_REST_Response|WP_Error $response): array
 function readPathCall(object $controller, string $method, array $params): WP_REST_Response|WP_Error
 {
     $request = new WP_REST_Request('GET', '/uamswp-migration/v1/edge');
+    $path = [];
 
+    /*
+     * The route's path parameters go where the server puts them, in the URL
+     * parameters, because a controller reads them from there alone (#231).
+     * Everything else is a query parameter.
+     */
     foreach ($params as $name => $value) {
-        $request->set_param($name, $value);
+        if (\in_array($name, ['type', 'taxonomy', 'id'], true)) {
+            $path[$name] = $value;
+        } else {
+            $request->set_param($name, $value);
+        }
     }
+
+    $request->set_url_params($path);
 
     $response = $controller->{$method}($request);
 
