@@ -366,3 +366,12 @@ it('drops a form whose definition has gone, from the records and the total alike
     expect(gfIds())->toBe([$intact]);
     expect(headers(gfRequest('/forms/gravity'))['X-WP-Total'] ?? null)->toBe('1');
 });
+
+it('serves the form id in the path, not a query parameter named id', function (): void {
+    // #231: the query string is read before the path.
+    $path = gfMakeForm('Path form');
+    $query = gfMakeForm('Query form');
+
+    expect(gfArray(gfRequest('/forms/gravity/'.$path, ['id' => $query]), 'the single-form route')['title'] ?? null)
+        ->toBe('Path form');
+});

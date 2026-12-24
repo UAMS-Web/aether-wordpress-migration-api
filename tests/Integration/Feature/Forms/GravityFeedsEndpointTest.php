@@ -1014,3 +1014,16 @@ it('distinguishes a feed with unreadable meta from one with none', function (): 
     expect($readable['meta'])->toBeInstanceOf(stdClass::class);
     expect($unreadable['meta'])->toBeInstanceOf(stdClass::class);
 });
+
+it("serves the path form's feeds, not those of a query parameter named id", function (): void {
+    // #231: the query string is read before the path.
+    $path = feedMakeForm('Path form');
+    $query = feedMakeForm('Query form');
+    feedMake($path, registrationFeedMeta());
+    feedMake($query, registrationFeedMeta());
+
+    $feeds = feedList('/forms/gravity/'.$path.'/feeds', ['id' => $query]);
+
+    expect($feeds)->toHaveCount(1)
+        ->and($feeds[0]['form_id'] ?? null)->toBe($path);
+});
