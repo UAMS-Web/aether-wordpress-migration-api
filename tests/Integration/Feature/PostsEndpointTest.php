@@ -853,3 +853,28 @@ it('keeps the two taxonomy exclusion lists in step with each other', function ()
         .'must be excused in the other, or the two halves of #73 disagree.'
     );
 });
+
+/*
+ * A query parameter named after a path parameter must not change what is
+ * served (#231). The request reads its query string before its URL
+ * parameters, so before the fix each of these answered for the query's value.
+ */
+it('serves the id in the path, not a query parameter named id', function (): void {
+    $path = makePost(['post_type' => 'page']);
+    $query = makePost(['post_type' => 'page']);
+
+    expect(payload(postsGet('/posts/page/'.$path, ['id' => $query]), 'id'))->toBe($path);
+});
+
+it('serves the type in the path, not a query parameter named type', function (): void {
+    $post = makePost(['post_type' => 'post']);
+    $page = makePost(['post_type' => 'page']);
+
+    $single = postsGet('/posts/page/'.$post, ['type' => 'post']);
+    $collection = postsIds(postsGet('/posts/page', ['type' => 'post', 'per_page' => 200]));
+
+    expect($single->get_status())->toBe(404)
+        ->and(errorCode($single))->toBe('uamswp_migration_api_not_found')
+        ->and($collection)->toContain($page)
+        ->and($collection)->not->toContain($post);
+});

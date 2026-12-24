@@ -123,7 +123,7 @@ final class FormsController extends Controller
             return self::unavailable($request, 'Gravity Forms');
         }
 
-        $form = GFAPI::get_form(self::intParam($request, 'id'));
+        $form = GFAPI::get_form(self::pathInt($request, 'id'));
 
         /*
          * `GFAPI::get_form()` returns `false` only for an id that is not there.
@@ -197,7 +197,7 @@ final class FormsController extends Controller
             return self::unavailable($request, 'Gravity Forms');
         }
 
-        $id = self::intParam($request, 'id');
+        $id = self::pathInt($request, 'id');
         $form = GFAPI::get_form($id);
 
         if (! \is_array($form) || self::isTrashed($form)) {
@@ -450,7 +450,7 @@ final class FormsController extends Controller
             return self::unavailable($request, 'Formidable Forms');
         }
 
-        $form = self::formidableForm(self::intParam($request, 'id'));
+        $form = self::formidableForm(self::pathInt($request, 'id'));
 
         /*
          * Trash is already excluded, because this reads through the SAME
@@ -501,7 +501,7 @@ final class FormsController extends Controller
             return self::unavailable($request, 'Ninja Forms');
         }
 
-        $form = self::ninjaForm(self::intParam($request, 'id'));
+        $form = self::ninjaForm(self::pathInt($request, 'id'));
 
         if (! \is_object($form)) {
             return new WP_Error(

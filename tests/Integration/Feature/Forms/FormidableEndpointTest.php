@@ -643,3 +643,13 @@ it('serves an action whose settings are not JSON as an empty settings map', func
     expect($actions[0]['settings'])->toBe([]);
     expect($actions[0]['type'])->toBe('email');
 });
+
+it('serves the form id in the path, not a query parameter named id', function (): void {
+    // #231: the query string is read before the path.
+    $path = frmMakeForm('Path form', 'path231');
+    $query = frmMakeForm('Query form', 'query231');
+
+    $data = frmRequest('/forms/formidable/'.$path, ['id' => $query])->get_data();
+
+    expect(is_array($data) ? $data['id'] ?? null : null)->toBe($path);
+});

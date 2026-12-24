@@ -132,7 +132,7 @@ final class PostsController extends Controller
             return $type;
         }
 
-        $post = get_post(self::intParam($request, 'id'));
+        $post = get_post(self::pathInt($request, 'id'));
 
         /*
          * The type has to match the route as well as exist. Without that check
@@ -169,7 +169,7 @@ final class PostsController extends Controller
      */
     private static function resolveType(WP_REST_Request $request): string|WP_Error
     {
-        $type = self::stringParam($request, 'type');
+        $type = self::pathString($request, 'type');
 
         /*
          * The CONFIGURED list, not `Config::allowsPostType()`. That method
