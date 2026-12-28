@@ -45,7 +45,7 @@ defaults:
 # and ends in its own `Chain result` job, which fails unless each of them
 # succeeded:
 #
-#   composer-validate, synced-files, no-emoji, aggregate-needs, guard,
+#   composer-validate, tracked-files, guard,
 #   floor-lint, download-archive, pint, rector, phpstan, phpcs, mutate-ignore,
 #   changed-tests, mutate
 #
@@ -118,7 +118,7 @@ defaults:
 #   floor-functions -> "Check shipped files for functions the floor lacks"
 #   spell      -> "Run cspell"
 #   checks     -> the local jobs validate, synced-files, no-emoji,
-#                 aggregate-needs, floor-lint, download-archive, pint, rector,
+#                 no-em-dashes, aggregate-needs, floor-lint, download-archive, pint, rector,
 #                 phpstan, phpcs, mutate-ignore and changed-tests, and the
 #                 runner's own `guard` job, which reads `guard.deny`
 #   mutate-ignore-breadth -> "Measure each mutation annotation's breadth"
@@ -321,21 +321,21 @@ jobs:
   checks:
     # The shared chain (see THE SHARED CHAIN in the header). A called workflow
     # takes no `strategy:` or `runs-on:` here: its legs are its inputs.
-    # CI chain: runs only after the spell check passes. Pint MUST come before
-    # Rector, and the called chain orders them so.
+    # CI chain: runs only after the spell check passes. The called chain starts
+    # its Pint and Rector jobs side by side.
     needs: spell
     # Budget kill-switch (see the RUN_REMOTE_CI note in the header). `spell` is
     # skipped on a schedule (see SCHEDULED RUNS), which would skip this job too
     # without a status function; `!cancelled()` is the one that still lets a
     # cancelled run stop here, and the `spell` result keeps the chain otherwise.
     if: vars.RUN_REMOTE_CI != 'false' && !cancelled() && (github.event_name == 'schedule' || needs.spell.result == 'success')
-    # PARITY: mirrored by the validate, synced-files, no-emoji, aggregate-needs,
-    # floor-lint, download-archive, pint, rector, phpstan, phpcs, mutate-ignore
+    # PARITY: mirrored by the validate, synced-files, no-emoji, no-em-dashes,
+    # aggregate-needs, floor-lint, download-archive, pint, rector, phpstan, phpcs, mutate-ignore
     # and changed-tests jobs in local-ci.json, one per called job that runs
     # except `mutate` and `guard`, in that order. The called `guard` is mirrored
     # by the runner's own `guard` job, which `guard.deny` in local-ci.json
     # configures and which runs first.
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.36.0
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.41.0
     with:
       # A Windows leg for `mutate-ignore` alone, and no macOS (D-120). From
       # v0.17.0 `linux-only` defaults to true, which keeps every job this list

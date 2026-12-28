@@ -112,7 +112,7 @@ function ciCallJob(): string
  */
 function ciCalledChainTag(): string
 {
-    return 'v0.36.0';
+    return 'v0.41.0';
 }
 
 /**
@@ -138,9 +138,11 @@ function ciCalledJobs(): array
 {
     return [
         'composer-validate' => 'validate',
-        'synced-files' => 'synced-files',
-        'no-emoji' => 'no-emoji',
-        'aggregate-needs' => 'aggregate-needs',
+        // Steps of the chain's one `tracked-files` job.
+        'tracked-files (synced copies)' => 'synced-files',
+        'tracked-files (emoji)' => 'no-emoji',
+        'tracked-files (em dashes)' => 'no-em-dashes',
+        'tracked-files (aggregate needs)' => 'aggregate-needs',
         'floor-lint' => 'floor-lint',
         'download-archive' => 'download-archive',
         'pint' => 'pint',
