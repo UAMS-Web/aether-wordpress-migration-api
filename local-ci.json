@@ -49,21 +49,28 @@
     },
     {
       "name": "synced-files",
-      "_note": "A hand edit to a file the shared sync manages fails the run, and so does a workflow copy that differs from its template, .github/workflows/clear-handed-back.yml among them, which the retired handed-back-workflow job also checked (#210). Run remotely by the called chain's synced-files job (#49).",
+      "_note": "A hand edit to a file the shared sync manages fails the run, and so does a workflow copy that differs from its template, .github/workflows/clear-handed-back.yml among them, which the retired handed-back-workflow job also checked (#210). Run remotely by the called chain's tracked-files job (#49).",
       "run": "node .claude/skills/synced-files/scripts/check-synced-files.mjs && node .claude/skills/synced-files/scripts/check-workflow-copies.mjs",
       "always": true,
       "requires": ["bin:node"]
     },
     {
       "name": "no-emoji",
-      "_note": "The shared sweep for the no-emoji rule, which the called chain's no-emoji job runs (#49). The glyph job that ran this repository's own script for the same rule was retired by #210; scripts/check-no-glyphs.mjs stays for scripts/watch-github.mjs and its own tests.",
+      "_note": "The shared sweep for the no-emoji rule, which the called chain's tracked-files job runs (#49). The glyph job that ran this repository's own script for the same rule was retired by #210; scripts/check-no-glyphs.mjs stays for scripts/watch-github.mjs and its own tests.",
       "run": "node .claude/skills/writing-comments/scripts/check-no-emoji.mjs",
       "always": true,
       "requires": ["bin:node"]
     },
     {
+      "name": "no-em-dashes",
+      "_note": "The shared sweep for the no-em-dashes rule. Run remotely by the called chain's tracked-files job (#49). The script arrives with the shared sync.",
+      "run": "node .claude/skills/writing-comments/scripts/check-no-em-dashes.mjs",
+      "always": true,
+      "requires": ["bin:node"]
+    },
+    {
       "name": "aggregate-needs",
-      "_note": "Fails naming a ci.yml job missing from the CI job's needs: list, or a required check name no job reports (#10). Run remotely by the called chain's aggregate-needs job (#49).",
+      "_note": "Fails naming a ci.yml job missing from the CI job's needs: list, or a required check name no job reports (#10). Run remotely by the called chain's tracked-files job (#49).",
       "run": "node .claude/skills/code-quality/scripts/check-aggregate-needs.mjs",
       "always": true,
       "requires": ["bin:node"]
