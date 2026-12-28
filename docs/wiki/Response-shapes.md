@@ -13,10 +13,29 @@ Values are returned raw: as stored, un-resolved and un-composed. Nothing is rend
 | `terms` | A map of taxonomy to `[{term_id, slug, name, parent, description}]`, for exposed taxonomies only. |
 | `attachment` | `null` except on attachments: `{url, mime_type, file, alt, metadata}`, with `file` relative to the uploads folder. |
 | `meta` | Every postmeta row exactly as stored, as `key: [values]`. Underscore-prefixed keys are included. A TablePress table also carries `_tablepress_export_table_id`, which the API adds. |
-| `acf` | `{keys, names, name_collisions, defaulted: {keys, names}}`: ACF values read through ACF itself, by field key and by field name. On a site where ACF is not loaded every list is empty; `meta` still carries the raw rows. |
+| `acf` | `{keys, names, name_collisions, defaulted: {keys, names}}`: ACF values read through ACF itself, by field key and by field name. `keys` and `names` hold stored values; `defaulted` holds the values a field's definition supplies where nothing is stored; `name_collisions` lists the field names more than one field carries, where `names` or `defaulted.names` keeps the first only. On a site where ACF is not loaded every list is empty; `meta` still carries the raw rows. |
 | `identifiers` | `null`, or a map of configured identifier names to a string (or a list of strings), for the post types configured to carry them. |
 
 **Both meta shapes are on every record.** `meta` is what WXR would serialize, so an importer written for WXR runs unchanged. `acf` is read through ACF's own value function, which is the only route to values a site keeps in ACF's custom tables rather than in postmeta.
+
+## Site record
+
+`/sites` returns one record per site:
+
+| Field | Holds |
+| --- | --- |
+| `id`, `title`, `link`, `description`, `language` | The site's ID, name, URL, tagline and language. |
+| `wxr_version`, `base_site_url`, `base_blog_url` | The WXR channel fields; `wxr_version` is `null` when it cannot be read. |
+| `counts` | `{rows, posts, by_post_type, terms, comments, options}`: `rows` counts every post row but auto-drafts, `posts` those of the served post types. |
+| `redirect_plugins` | `{redirection, pretty_links}`: whether each plugin is active on the site. |
+| `archived`, `deleted`, `spam`, `registered` | On a multisite only. |
+
+## Post type and taxonomy records
+
+| Route | Fields |
+| --- | --- |
+| `/post-types` | `name`, `label`, `exposed`, `hierarchical`, `public`, `has_archive`, `taxonomies`, `counts` (by status, zero counts left out), `total` |
+| `/taxonomies` | `name`, `label`, `exposed`, `hierarchical`, `public`, `object_types`, `terms` (a count, empty terms included) |
 
 ## Term record
 
@@ -53,7 +72,7 @@ Nothing from a revision is served beyond its ID: not its title, content, status 
 | `denied` | `{total, by_name, by_shape}`: how many values were withheld. Counts only, never names. |
 | `plugins` | `[{path, scope, header}]`: each active plugin, `site` or `network`, with its name, version and text domain; `header` is `null` when the active path is not installed. |
 
-An option, site or network, is withheld when its name matches the denylist or its value looks like a credential (a token, a key or a long encoded run), at any depth inside a decoded value. ACF field-key references (`_options_<field>`) are never withheld. See [Configuration and hooks](Configuration-and-hooks.md).
+An option, site or network, is withheld when its name matches the denylist or its value looks like a credential (a token, a key or a long encoded run), at any depth inside a decoded value. A key inside a decoded value is also withheld when it matches `option_denylist_nested_keys`; those count under `by_shape`, and a site can release a key by overriding that list in `config/local.php`. ACF field-key references (`_options_<field>`) are never withheld. See [Configuration and hooks](Configuration-and-hooks.md).
 
 ## Forms
 

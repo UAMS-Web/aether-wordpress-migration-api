@@ -12,7 +12,7 @@ Press **Generate token**. The token is displayed once, on that page, in the resp
 
 Paste it into the consumer's configuration for that source site. It travels in the `X-UAMSWP-Migration-Key` header, the same header as the shared secret below, so a consumer already configured for one needs no change to accept the other.
 
-**Regenerating keeps the old token working for an hour.** That window exists so a rotation is not a synchronized edit: press regenerate, then update the consumer at any point before it closes, with no refused request in between. The page shows the previous token's identifier and when it stops being accepted. Filter `uamswp_migration_api_token_rotation_window` to change the duration in seconds; zero means no overlap.
+**Regenerating keeps the old token working for an hour.** That window exists so a rotation is not a synchronized edit: press regenerate, then update the consumer at any point before it closes, with no refused request in between. The page shows the previous token's identifier and when it stops being accepted. Filter `uamswp_migration_api_token_rotation_window` to change the duration in seconds; zero means no overlap. **Only one previous token is kept:** generating a second new token within the window ends the first one at once.
 
 The page shows an identifier for the current token, not the token itself, so that when several networks are in play you can tell which credential a consumer holds without having the credential.
 
