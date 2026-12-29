@@ -244,6 +244,7 @@ phpversion
 sprintf
 strtolower
 wcag
+ebadengine
 esac
 gsub
 inrun
@@ -615,6 +616,7 @@ suggestable
 superproject
 suppressscript
 swappability
+swiftshader
 symfony's
 targetless
 tbodies
