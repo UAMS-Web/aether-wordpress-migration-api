@@ -184,7 +184,7 @@ final class IndexController extends Controller
                     'posts' => [
                         'collection' => '/posts/<type>',
                         'single' => '/posts/<type>/<id>',
-                        'params' => ['page', 'per_page', 'status', 'modified_after', 'include'],
+                        'params' => ['page', 'per_page', 'status', 'modified_after', 'include', 'file'],
                     ],
                     'redirects' => [
                         /*
