@@ -30,7 +30,7 @@ Values that look like credentials are withheld whatever their option is called, 
 | `uamswp_migration_api_config` | The whole configuration array. A result that is not an array is ignored. | `config/defaults.php` merged with `config/local.php` |
 | `uamswp_migration_api_capability` | The capability a signed-in user needs, on the site being read. It also gates the token page. | `manage_network_options` on a multisite, `manage_options` on a single site |
 | `uamswp_migration_api_token_rotation_window` | Seconds the previous token keeps working after a new one is issued. Negative values count as `0`. | `3600` |
-| `uamswp_migration_api_controllers` | The list of route controllers registered. Entries that are not controllers are dropped. | the eight built-in controllers |
+| `uamswp_migration_api_controllers` | The list of route controllers registered. Entries that are not controllers are dropped. | the nine built-in controllers |
 
 ## Example
 

@@ -38,7 +38,7 @@ The fields of each record are on [Response shapes](Response-shapes.md); the erro
 | `status` | list of strings | every registered status except `auto-draft` | Only these statuses. Unknown values are dropped; if none remain, every status is served. |
 | `modified_after` | timestamp | none | Only records modified strictly after it, plus records never published. |
 | `include` | list of integers | none | Only these IDs. Present but with no valid ID, the collection is empty. |
-| `file` | list of strings, up to 100 | none | Attachments only: the attachments at these paths under the uploads folder. A generated size resolves to its original. |
+| `file` | list of strings, up to 100 | none | Attachments only: the attachments at these paths under the uploads folder. A generated size resolves to its original. Send each path as `file[]=`: a single `file` value is split at commas and spaces, so a file name that holds one needs `file[]=`. |
 
 ## Forms
 
